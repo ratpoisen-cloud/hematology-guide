@@ -583,6 +583,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     }
 
     stageEl.className = 'reader-stage reader-stage--scroll';
+    stageEl.scrollTop = 0;
+    stageEl.scrollLeft = 0;
     stageEl.innerHTML = pages.map((p) => `
       <figure class="reader-scroll-item" data-index="${p.index}" data-page="${p.pageNum}">
         <div class="reader-scroll-page-badge">стр. ${p.pageNum}</div>
@@ -624,10 +626,14 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
 
     stageEl.querySelectorAll('.reader-scroll-item').forEach((el) => scrollObserver.observe(el));
 
-    // Прокрутка к текущей странице
-    const targetEl = stageEl.querySelector(`.reader-scroll-item[data-index="${currentIndex}"]`);
-    if (targetEl) {
-      requestAnimationFrame(() => targetEl.scrollIntoView({ block: 'start' }));
+    // Прокрутка к текущей странице (только если это не 1-я страница)
+    if (currentIndex > 0) {
+      const targetEl = stageEl.querySelector(`.reader-scroll-item[data-index="${currentIndex}"]`);
+      if (targetEl) {
+        requestAnimationFrame(() => targetEl.scrollIntoView({ block: 'start' }));
+      }
+    } else {
+      stageEl.scrollTop = 0;
     }
 
     // Тап по центру в режиме ленты скрывает панели
@@ -942,6 +948,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
         textCurrentPage = Math.min(totalTextPages - 1, Math.max(0, Number(saved.textPage)));
       } else if (saved?.scrollRatio != null && totalTextPages > 1) {
         textCurrentPage = Math.min(totalTextPages - 1, Math.max(0, Math.round(saved.scrollRatio * (totalTextPages - 1))));
+      } else {
+        textCurrentPage = 0;
       }
       goToTextPage(textCurrentPage, false);
     }
@@ -954,6 +962,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     }
     stageEl.className = `reader-stage reader-stage--text reader-theme-${settings.theme}`;
     stageEl.style.setProperty('--reader-font-size', `${settings.fontSize}px`);
+    stageEl.scrollTop = 0;
+    stageEl.scrollLeft = 0;
 
     const bookShort = currentArticle?.source?.book_short || currentArticle?.source?.book || '';
     stageEl.innerHTML = `
@@ -1180,6 +1190,20 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
   }
 
   async function open(article, targetPage = null) {
+    clearTimeout(scrollProgressTimer);
+    if (scrollObserver) {
+      scrollObserver.disconnect();
+      scrollObserver = null;
+    }
+    if (textResizeObserver) {
+      textResizeObserver.disconnect();
+      textResizeObserver = null;
+    }
+    stageEl.onscroll = null;
+    stageEl.onclick = null;
+    stageEl.scrollTop = 0;
+    stageEl.scrollLeft = 0;
+
     currentArticle = article;
     format = detectFormat(article);
     settings = await getReaderSettings();
@@ -1188,6 +1212,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     pdfRenderCache.clear();
     pages = [];
     currentIndex = 0;
+    textCurrentPage = 0;
+    totalTextPages = 1;
 
     overlay.classList.remove('reader-chrome-hidden');
     overlay.classList.add('open');

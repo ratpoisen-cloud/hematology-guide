@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gem-ref-v65';
+const CACHE_NAME = 'gem-ref-v66';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
