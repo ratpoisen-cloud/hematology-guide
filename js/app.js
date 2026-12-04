@@ -145,6 +145,8 @@ const BOOK_ORDER = [
   { id: 'algorithms', short: 'Алгоритмы НМИЦ · Том 2' },
   { id: 'algorithms-v1', short: 'Алгоритмы НМИЦ · Том 1' },
   { id: 'aster', short: 'Патофизиология Астер' },
+  { id: 'yarilin-1', short: 'Ярилин · Часть 1' },
+  { id: 'yarilin-2', short: 'Ярилин · Часть 2' },
   { id: 'basics', short: 'Основы гематологии' },
   { id: 'hematology-translation', short: 'Гематология (пер. с англ.)' },
   { id: 'devita', short: 'DeVita Cancer (EN)' },
