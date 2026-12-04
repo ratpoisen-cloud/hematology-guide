@@ -106,8 +106,9 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
 .card-summary-list li::before { color: var(--signal); }
 .card-snippet { border-left: 0; border-radius: 12px; background: color-mix(in srgb, var(--violet) 8%, transparent); padding: 10px 12px; }
 .card-footer-tags:empty { display: none; }
-.back-tile { height: 40px; border-color: transparent; }
-.book-download-btn { min-height: 32px; }
+.back-tile { height: 40px; border-radius: 14px; border-color: transparent; }
+.book-download-btn, .book-delete-btn { min-height: 32px; border-radius: 11px; }
+.cr-card-btn { border-radius: 12px; }
 
 /* ---------- Главный экран ---------- */
 .home-view { gap: 22px; padding-top: 10px; }
@@ -120,7 +121,7 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
 .home-title { font-size: clamp(1.8rem, 8vw, 2.4rem); letter-spacing: -.045em; line-height: 1.05; max-width: 11ch; }
 .home-date { font-size: .92rem; margin-top: 8px; }
 .home-block-label { text-transform: none; letter-spacing: -.01em; font-size: .95rem; color: var(--text-primary); }
-.home-edit-btn { color: var(--violet); min-height: 32px; padding: 4px 12px; border-radius: 99px; }
+.home-edit-btn { color: var(--violet); min-height: 32px; padding: 4px 12px; border-radius: 11px; }
 .home-edit-btn.active { background: var(--violet); color: #fff; }
 
 .home-widget-btn { --tone: var(--violet); border-radius: 20px; min-height: 100px; padding: 14px 12px; overflow: hidden; }
@@ -199,7 +200,7 @@ body.on-home { padding-bottom: env(safe-area-inset-bottom); }
 .segmented-control.has-thumb > .segment-btn.active { background: transparent; box-shadow: none; }
 .segmented-control > .ui-thumb { z-index: -1; border-radius: 12px; background: var(--bg-card); box-shadow: var(--shadow-md); }
 [data-theme="dark"] .segmented-control > .ui-thumb { background: #2d3143; }
-.book-chip { height: 36px; border-radius: 99px; border-color: transparent; background: var(--bg-card); }
+.book-chip { height: 36px; border-radius: 12px; border-color: transparent; background: var(--bg-card); }
 .book-chip:active { transform: scale(.95); }
 .book-chip.active, [data-theme="dark"] .book-chip.active {
   background: var(--accent); color: var(--bg-page); border-color: transparent; box-shadow: none; }
@@ -288,8 +289,8 @@ select.ui-native { position: absolute !important; width: 1px !important; height:
 .reader-toc-item:active, .btn-minimal:active, .reader-pill-btn:active, .reader-nav-btn:active,
 .reader-icon-btn:active, .cr-card-btn:active, .back-tile:active { transform: scale(.94); }
 .reader-scrubber { accent-color: var(--signal); }
-.reader-nav-btn { width: 42px; height: 42px; }
-.reader-pill-btn { min-height: 34px; }
+.reader-nav-btn { width: 42px; height: 42px; border-radius: 14px; }
+.reader-pill-btn { min-height: 34px; border-radius: 12px; }
 .reader-icon-btn.active svg { animation: iconPop .4s var(--spring); }
 .toast-popup { top: calc(14px + env(safe-area-inset-top)); border-radius: 18px; transition: transform .4s var(--spring), opacity .2s; }
 .cr-online-grid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
