@@ -1,11 +1,13 @@
-const CACHE_NAME = 'gem-ref-v69';
+const CACHE_NAME = 'gem-ref-v70';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './manifest-dark.json',
   './css/style.css',
+  './css/ui.css',
   './js/app.js',
+  './js/ui.js',
   './js/search-engine.js',
   './js/storage.js',
   './js/offline-books.js',
@@ -64,14 +66,14 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return networkResponse;
-      }).catch(() => caches.match(event.request))
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
     return;
   }
 
   // Cache-first для статических иконок и ассетов
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }

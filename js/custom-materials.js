@@ -137,11 +137,12 @@ export async function inspectCustomFile(file) {
       if (coverImage) {
         const href = (coverImage.getAttribute('l:href') || coverImage.getAttribute('href') || '').replace(/^#/, '');
         if (href) {
-          const binaryEl = doc.getElementById(href) || doc.querySelector(`binary[id="${href}"]`);
+          const binaryEl = doc.getElementById(href) || [...doc.querySelectorAll('binary')].find((b) => b.getAttribute('id') === href);
           if (binaryEl) {
-            const type = binaryEl.getAttribute('content-type') || 'image/jpeg';
-            const b64 = (binaryEl.textContent || '').replace(/\s+/g, '');
-            if (b64) thumbnail = `data:${type};base64,${b64}`;
+            const rawType = (binaryEl.getAttribute('content-type') || 'image/jpeg').trim();
+            const safeType = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(rawType) ? rawType : 'image/jpeg';
+            const b64 = (binaryEl.textContent || '').replace(/[^A-Za-z0-9+/=]/g, '');
+            if (b64) thumbnail = `data:${safeType};base64,${b64}`;
           }
         }
       }
@@ -241,6 +242,7 @@ export function customMaterialToCatalogItem(record) {
     customThumbnail: record.thumbnail || null,
     fileSize: record.size || 0,
     addedAt: record.addedAt || Date.now(),
+    codeVersion: record.codeVersion || null,
     isCustom: true,
     customId: record.id,
   };

@@ -555,8 +555,10 @@ async function renderMyMaterialsTiles() {
 
   articlesList.innerHTML = toolbarHtml + customItems.map((item, index) => {
     const fmtBadge = getFormatBadgeLabel(item.format || 'pdf');
-    const cover = (item.customThumbnail || item.thumbnail)
-      ? `<span class="source-tile-cover"><img src="${item.customThumbnail || item.thumbnail}" alt="Обложка" loading="lazy"></span>`
+    const rawThumb = item.customThumbnail || item.thumbnail;
+    const safeThumb = (typeof rawThumb === 'string' && rawThumb.startsWith('data:image/')) ? rawThumb : '';
+    const cover = safeThumb
+      ? `<span class="source-tile-cover"><img src="${escapeHtml(safeThumb)}" alt="Обложка" loading="lazy"></span>`
       : `<span class="source-tile-icon" style="color: var(--accent); background: rgba(0, 113, 227, 0.08); font-size: 0.72rem; font-weight: 800;">${fmtBadge}</span>`;
 
     const pages = Number(item.pages) || Number(item.pdf?.pages) || Number(item.source?.pages) || 1;
@@ -2118,8 +2120,8 @@ async function renderCustomMaterialsList() {
 
     return `
       <div class="custom-doc-item" data-custom-id="${item.id}" style="cursor: pointer;" title="Нажмите для чтения">
-        ${item.thumbnail
-          ? `<img class="custom-doc-thumb" src="${item.thumbnail}" alt="">`
+        ${(typeof item.thumbnail === 'string' && item.thumbnail.startsWith('data:image/'))
+          ? `<img class="custom-doc-thumb" src="${escapeHtml(item.thumbnail)}" alt="">`
           : `<div class="custom-doc-thumb">${fmtBadge}</div>`
         }
         <div class="custom-doc-meta">

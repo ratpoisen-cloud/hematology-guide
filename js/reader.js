@@ -56,10 +56,11 @@ export function parseFb2Xml(xmlText) {
   const binaries = new Map();
   doc.querySelectorAll('binary').forEach((bin) => {
     const id = bin.getAttribute('id');
-    const type = bin.getAttribute('content-type') || 'image/jpeg';
-    const b64 = (bin.textContent || '').replace(/\s+/g, '');
+    const rawType = (bin.getAttribute('content-type') || 'image/jpeg').trim();
+    const safeType = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(rawType) ? rawType : 'image/jpeg';
+    const b64 = (bin.textContent || '').replace(/[^A-Za-z0-9+/=]/g, '');
     if (id && b64) {
-      binaries.set(id, `data:${type};base64,${b64}`);
+      binaries.set(id, `data:${safeType};base64,${b64}`);
     }
   });
 
@@ -77,13 +78,16 @@ export function parseFb2Xml(xmlText) {
     if (tag === 'sub') return `<sub>${inner}</sub>`;
     if (tag === 'code') return `<code>${inner}</code>`;
     if (tag === 'a') {
-      const href = node.getAttribute('l:href') || node.getAttribute('href') || '#';
-      return `<a href="${escapeHtml(href)}" class="doc-link">${inner}</a>`;
+      const rawHref = (node.getAttribute('l:href') || node.getAttribute('href') || '#').trim();
+      const isSafe = rawHref.startsWith('#') || /^https?:\/\//i.test(rawHref);
+      const safeHref = isSafe ? rawHref : '#';
+      const extra = /^https?:\/\//i.test(safeHref) ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a href="${escapeHtml(safeHref)}" class="doc-link"${extra}>${inner}</a>`;
     }
     if (tag === 'image') {
       const href = (node.getAttribute('l:href') || node.getAttribute('href') || '').replace(/^#/, '');
       const src = binaries.get(href);
-      return src ? `<img src="${src}" alt="" loading="lazy" class="fb2-inline-img">` : '';
+      return src ? `<img src="${escapeHtml(src)}" alt="" loading="lazy" class="fb2-inline-img">` : '';
     }
     return inner;
   }
@@ -528,8 +532,12 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     }, { passive: false });
   }
 
+  let openSeq = 0;
+
   async function renderSwipeStage() {
     resetZoom();
+    stageEl.onclick = null;
+    stageEl.onscroll = null;
     const p = pages[currentIndex];
     if (!p) return;
 
@@ -1288,7 +1296,13 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
             pdfSource = activeCustomBlobUrl;
           }
         }
-        pdfDoc = await pdfjsLib.getDocument(pdfSource).promise;
+        const seq = ++openSeq;
+        const loadedDoc = await pdfjsLib.getDocument(pdfSource).promise;
+        if (seq !== openSeq || currentArticle?.id !== article.id) {
+          try { loadedDoc.destroy(); } catch (_) {}
+          return;
+        }
+        pdfDoc = loadedDoc;
         if (pdfDoc && pdfDoc.numPages && pdfDoc.numPages !== pages.length) {
           const actualTotal = pdfDoc.numPages;
           article.pages = actualTotal;

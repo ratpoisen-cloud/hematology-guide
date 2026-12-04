@@ -208,8 +208,8 @@ export function findDownloadedCr(codeVersion, title, catalogData = []) {
   return catalogData.find((m) => {
     if (m.targetSection !== 'cr-rf' && m.source?.book_id !== 'cr-rf') return false;
     const mTitle = (m.title || '').toLowerCase();
-    if (cleanCode && (mTitle.includes(`кр_${cleanCode}`) || (m.codeVersion && m.codeVersion.toLowerCase() === cleanCode))) {
-      return true;
+    if (cleanCode) {
+      return mTitle.includes(`кр_${cleanCode}`) || (m.codeVersion && m.codeVersion.toLowerCase() === cleanCode);
     }
     if (cleanTitle && mTitle === cleanTitle) {
       return true;
