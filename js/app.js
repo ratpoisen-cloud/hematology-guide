@@ -637,7 +637,7 @@ function renderDownloadButtonHtml(bookId, pagesCount = 0) {
       </button>
     `;
   }
-  const est = getBookEstimatedLabel(bookId, pagesCount);
+  const est = getBookEstimatedLabel(bookId, pagesCount, catalogData);
   return `
     <button type="button" class="book-download-btn" data-download-book="${bookId}" title="Скачать учебник для чтения без интернета">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>

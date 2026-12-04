@@ -77,7 +77,16 @@ export function formatBytes(bytes) {
   return `${kb} КБ`;
 }
 
-export function getBookEstimatedLabel(bookId, pagesCount = 0) {
+export function getBookEstimatedLabel(bookId, pagesCount = 0, catalogData = null) {
+  if (Array.isArray(catalogData) && catalogData.length > 0) {
+    let totalBytes = 0;
+    for (const item of catalogData) {
+      if (item.source?.book_id === bookId && item.assets_bytes > 0) {
+        totalBytes += item.assets_bytes;
+      }
+    }
+    if (totalBytes > 0) return formatBytes(totalBytes);
+  }
   if (ESTIMATED_BOOK_MB[bookId]) return `~${ESTIMATED_BOOK_MB[bookId]} МБ`;
   if (pagesCount > 0) return `~${Math.max(1, Math.round(pagesCount * 0.09))} МБ`;
   return 'Офлайн';
