@@ -713,7 +713,7 @@ async function renderBookTiles() {
     <div class="source-tile source-tile--book" data-book-id="${book.id}" ${book.isCustom ? 'data-custom-book="true"' : ''} role="button" tabindex="0" style="animation-delay: ${Math.min(index * 40, 200)}ms">
       ${cover}
       <span class="source-tile-body">
-        <span class="source-tile-kind">${book.isCustom ? 'Пользовательский материал' : 'Учебник · визуальный'}</span>
+        <span class="source-tile-kind">${book.isCustom ? 'Пользовательский материал' : 'Учебник'}</span>
         <span class="source-tile-title source-tile-title--book">${escapeHtml(book.title)}</span>
         <span class="source-tile-count">${book.chapters} ${pluralForm(book.chapters, ['глава', 'главы', 'глав'])}${book.pages ? ` · ${book.pages} стр.` : ''}</span>
         ${book.isCustom ? '' : `<span class="source-tile-actions-row">${renderDownloadButtonHtml(book.id, book.pages)}</span>`}
