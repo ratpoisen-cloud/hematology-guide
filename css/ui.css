@@ -136,6 +136,8 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
 .home-widget-btn:nth-child(2) { --tone: var(--cyan); }
 .home-widget-btn:nth-child(3) { --tone: var(--signal); }
 .home-widget-btn { background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 14%, var(--bg-card)), var(--bg-card) 72%); }
+.home-widget-content { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.home-widget-preview, .home-widget-thumb, .home-widget-arrow { display: none; }
 .home-widget-kind { text-transform: none; letter-spacing: 0; font-size: .7rem; font-weight: 500; margin-top: 0; }
 .home-widget-title { font-size: .9rem; margin-top: 4px; }
 .home-widget-btn.is-editing { animation: wiggle .5s ease-in-out infinite alternate !important; }

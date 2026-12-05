@@ -1,0 +1,353 @@
+/* ==========================================================================
+   Desktop Workstation Layout (>= 960px)
+   Mobile and tablet (< 960px) remain completely untouched.
+   ========================================================================== */
+
+@media (min-width: 960px) {
+  .app-shell {
+    max-width: 1180px;
+  }
+
+  /* ---------- Home View: 2-Column Bento Dashboard ---------- */
+  body.on-home {
+    padding-bottom: 0;
+  }
+
+  body.on-home .home-view {
+    display: grid !important;
+    max-width: none;
+    width: 100%;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    gap: 20px 40px;
+    align-items: start;
+    align-content: start;
+    min-height: 100dvh;
+    padding: 20px 32px 16px;
+  }
+
+  .home-top-bar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0;
+  }
+
+  .home-logo {
+    width: 52px;
+    height: 52px;
+  }
+
+  .home-hero {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+    align-self: center;
+    align-items: center;
+    text-align: center;
+    padding: 0 140px;
+    pointer-events: none;
+  }
+
+  .home-title {
+    max-width: none;
+    font-size: clamp(1.65rem, 2.3vw, 2.1rem);
+    line-height: 1.1;
+  }
+
+  .home-date {
+    margin-top: 3px;
+    font-size: 0.88rem;
+  }
+
+  .home-view > section:nth-of-type(2) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .home-view > section:nth-of-type(3) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .home-widgets-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .home-widget-btn {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 104px;
+    padding: 14px 18px;
+    text-align: left;
+  }
+
+  .home-widget-content {
+    flex: 1;
+    gap: 4px;
+  }
+
+  .home-widget-kind {
+    font-size: 0.74rem;
+  }
+
+  .home-widget-title {
+    font-size: 1.08rem;
+    margin-top: 0;
+  }
+
+  .home-widget-preview {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .home-widget-thumb {
+    display: block;
+    width: 48px;
+    height: 66px;
+    object-fit: cover;
+    border-radius: 8px;
+    box-shadow: var(--shadow-sm);
+    flex: none;
+  }
+
+  .home-widget-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tone, var(--violet)) 14%, transparent);
+    color: var(--tone, var(--violet));
+    font-size: 1rem;
+    font-weight: 700;
+    flex: none;
+  }
+
+  .home-section-tile[data-home-nav="sources"] {
+    min-height: 148px;
+  }
+
+  .home-section-tile:not([data-home-nav="sources"]) {
+    min-height: 132px;
+  }
+
+  .home-footer {
+    grid-column: 1 / -1;
+    padding-top: 2px;
+    margin-top: 0;
+  }
+
+  /* ---------- Inner Views: Left Navigation Rail + Wide Content ---------- */
+  body:not(.on-home) {
+    padding-left: 240px;
+    padding-bottom: 36px;
+  }
+
+  .dock-bar,
+  [data-theme="dark"] .dock-bar {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    bottom: 16px;
+    right: auto;
+    transform: none;
+    width: 216px;
+    border-radius: 24px;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dock-inner {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .dock-btn {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    height: 46px;
+    padding: 0 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border-radius: 14px;
+  }
+
+  .dock-btn svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  .dock-inner > .ui-thumb {
+    border-radius: 14px;
+  }
+
+  .header-inner,
+  .main-content {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  .results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .calc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  /* ---------- Single Calculator: Inputs Left + Sticky Result Right ---------- */
+  .ui-live,
+  .ui-live.is-needed {
+    display: none !important;
+  }
+
+  .calc-grid.calc-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calc-grid.calc-single .panel-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 26px;
+    row-gap: 14px;
+    align-items: start;
+    padding: 26px;
+  }
+
+  .calc-grid.calc-single .panel-card .checkbox-list,
+  .calc-grid.calc-single .panel-card .four-t-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calc-grid.calc-single .panel-card > .panel-header {
+    grid-column: 1 / -1;
+    margin-bottom: 6px;
+  }
+
+  .calc-grid.calc-single .panel-card > :not(.panel-header):not(.metric-display-row):not(.calc-source-btn) {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+  }
+
+  .calc-grid.calc-single .panel-card > .metric-display-row {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 0;
+  }
+
+  .calc-grid.calc-single .panel-card > .calc-source-btn {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 0;
+    align-self: start;
+  }
+
+  /* ---------- Desktop Reader: Full-Viewport Edge-to-Edge + Full-Width Page ---------- */
+  .reader-overlay {
+    position: fixed;
+  }
+
+  .reader-topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+  }
+
+  .reader-bottombar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+  }
+
+  .reader-stage {
+    height: 100dvh;
+  }
+
+  .reader-stage.reader-stage--swipe {
+    overflow-y: auto;
+    overflow-x: hidden;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 68px 72px 104px;
+    transition: padding 0.2s ease;
+  }
+
+  .reader-overlay.reader-chrome-hidden .reader-stage.reader-stage--swipe {
+    padding: 12px 72px 16px;
+  }
+
+  .reader-stage--swipe .reader-swipe-wrap {
+    width: 100%;
+    max-width: 920px;
+    height: auto;
+    min-height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .reader-stage--swipe .reader-page-img {
+    width: 100%;
+    max-width: 920px;
+    height: auto;
+    max-height: none;
+    border-radius: 8px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  .reader-bottom-controls {
+    max-width: 780px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .reader-scroll-item {
+    max-width: 780px;
+    margin: 0 auto 20px;
+  }
+
+  .reader-text-wrap {
+    max-width: 780px;
+    margin: 0 auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  .results-grid,
+  .calc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .results-grid > .book-chapter-toolbar,
+  .results-grid > .cr-official-banner,
+  .results-grid > .cr-online-section {
+    grid-column: 1 / -1;
+  }
+}

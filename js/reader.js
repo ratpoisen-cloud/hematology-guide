@@ -347,23 +347,36 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     noteBadge.style.display = count > 0 ? 'inline-flex' : 'none';
   }
 
+  function isDesktopSpread() {
+    return false;
+  }
+
+  function pageStep() {
+    return isDesktopSpread() ? 2 : 1;
+  }
+
   function updatePageChrome() {
     const total = pages.length;
     const pNum = currentPageNum();
+    const spread = isDesktopSpread() && currentIndex + 1 < total;
+    const pRight = spread ? pages[currentIndex + 1] : null;
     if (scrubber) {
       scrubber.min = 0;
       scrubber.max = Math.max(0, total - 1);
       scrubber.value = currentIndex;
     }
     if (pageLabel) {
-      pageLabel.textContent = total > 0 ? `стр. ${pNum} · ${currentIndex + 1} / ${total}` : '';
+      pageLabel.textContent = total > 0
+        ? (pRight ? `стр. ${pNum}–${pRight.pageNum} · ${currentIndex + 1}–${currentIndex + 2} / ${total}` : `стр. ${pNum} · ${currentIndex + 1} / ${total}`)
+        : '';
     }
     if (subtitleEl) {
       const bookShort = currentArticle?.source?.book_short || currentArticle?.source?.book || '';
-      subtitleEl.textContent = total > 0 ? `${bookShort} · стр. ${pNum}` : bookShort;
+      const pText = pRight ? `стр. ${pNum}–${pRight.pageNum}` : `стр. ${pNum}`;
+      subtitleEl.textContent = total > 0 ? `${bookShort} · ${pText}` : bookShort;
     }
     if (prevBtn) prevBtn.disabled = currentIndex <= 0;
-    if (nextBtn) nextBtn.disabled = currentIndex >= total - 1;
+    if (nextBtn) nextBtn.disabled = currentIndex + (spread ? 2 : 1) >= total;
     if (modeToggleBtn) {
       modeToggleBtn.textContent = settings.viewMode === 'swipe' ? 'Свайп' : 'Лента';
     }
@@ -477,8 +490,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
           const dx = e.clientX - sw.x;
           const dy = e.clientY - sw.y;
           if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-            if (dx < 0) goToIndex(currentIndex + 1);
-            else goToIndex(currentIndex - 1);
+            if (dx < 0) goToIndex(currentIndex + pageStep());
+            else goToIndex(currentIndex - pageStep());
             return;
           }
         }
@@ -503,9 +516,9 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
               }
               const w = window.innerWidth;
               if (settings.viewMode === 'swipe' && clientX < w * 0.18) {
-                goToIndex(currentIndex - 1);
+                goToIndex(currentIndex - pageStep());
               } else if (settings.viewMode === 'swipe' && clientX > w * 0.82) {
-                goToIndex(currentIndex + 1);
+                goToIndex(currentIndex + pageStep());
               } else {
                 overlay.classList.toggle('reader-chrome-hidden');
               }
@@ -519,6 +532,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     targetEl.addEventListener('pointercancel', onPointerEnd);
     targetEl.addEventListener('wheel', (e) => {
       if (settings.viewMode !== 'swipe' && !e.ctrlKey && !e.metaKey) return;
+      // На десктопе колёсико мыши естественно прокручивает текущую страницу вверх/вниз
+      if (window.innerWidth >= 960 && !e.ctrlKey && !e.metaKey && zoomScale <= 1.02) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey || zoomScale > 1.02) {
         zoomTo(zoomScale * Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
@@ -527,8 +542,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
       const now = performance.now();
       if (now - wheelFlipAt < 240 || Math.abs(e.deltaY) < 8) return;
       wheelFlipAt = now;
-      if (e.deltaY > 0) goToIndex(currentIndex + 1);
-      else goToIndex(currentIndex - 1);
+      if (e.deltaY > 0) goToIndex(currentIndex + pageStep());
+      else goToIndex(currentIndex - pageStep());
     }, { passive: false });
   }
 
@@ -538,20 +553,43 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     resetZoom();
     stageEl.onclick = null;
     stageEl.onscroll = null;
+    stageEl.scrollTop = 0;
     const p = pages[currentIndex];
     if (!p) return;
 
+    if (window.innerWidth >= 960) {
+      stageEl.onclick = (e) => {
+        if (e.target.closest('button, a, input') || zoomScale > 1.02) return;
+        if (e.target === stageEl || e.target.classList.contains('reader-swipe-wrap')) {
+          const w = window.innerWidth;
+          if (e.clientX < w * 0.2) goToIndex(currentIndex - 1);
+          else if (e.clientX > w * 0.8) goToIndex(currentIndex + 1);
+        }
+      };
+    }
+    const spreadRight = isDesktopSpread() && currentIndex + 1 < pages.length ? pages[currentIndex + 1] : null;
+
     stageEl.className = 'reader-stage reader-stage--swipe';
-    stageEl.innerHTML = `
-      <div class="reader-swipe-wrap">
-        <div class="reader-loader" id="readerPageLoader">Загрузка стр. ${p.pageNum}…</div>
-        <img id="readerSwipeImg" class="reader-page-img" alt="Страница ${p.pageNum}" draggable="false" style="display:none;">
-      </div>
-    `;
+    stageEl.innerHTML = spreadRight
+      ? `
+        <div class="reader-swipe-wrap reader-spread">
+          <div class="reader-loader" id="readerPageLoader">Загрузка стр. ${p.pageNum}–${spreadRight.pageNum}…</div>
+          <img id="readerSwipeImg" class="reader-page-img" alt="Страница ${p.pageNum}" draggable="false" style="display:none;">
+          <img id="readerSwipeImgRight" class="reader-page-img" alt="Страница ${spreadRight.pageNum}" draggable="false" style="display:none;">
+        </div>
+      `
+      : `
+        <div class="reader-swipe-wrap">
+          <div class="reader-loader" id="readerPageLoader">Загрузка стр. ${p.pageNum}…</div>
+          <img id="readerSwipeImg" class="reader-page-img" alt="Страница ${p.pageNum}" draggable="false" style="display:none;">
+        </div>
+      `;
     const imgEl = document.getElementById('readerSwipeImg');
+    const imgRightEl = document.getElementById('readerSwipeImgRight');
     const loaderEl = document.getElementById('readerPageLoader');
 
     attachGestureHandlers(imgEl);
+    if (imgRightEl) attachGestureHandlers(imgRightEl);
 
     if (format === 'images') {
       imgEl.onload = () => {
@@ -559,19 +597,30 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
         imgEl.style.display = 'block';
       };
       imgEl.src = p.src;
+      if (imgRightEl && spreadRight) {
+        imgRightEl.onload = () => { imgRightEl.style.display = 'block'; };
+        imgRightEl.src = spreadRight.src;
+      }
       preloadNeighbors(currentIndex);
     } else if (format === 'pdf') {
       try {
-        const rendered = await renderPdfPageToDataUrl(p.localPage);
-        if (rendered && currentIndex === p.index) {
+        const [renderedLeft, renderedRight] = await Promise.all([
+          renderPdfPageToDataUrl(p.localPage),
+          spreadRight ? renderPdfPageToDataUrl(spreadRight.localPage) : Promise.resolve(null),
+        ]);
+        if (renderedLeft && currentIndex === p.index) {
           imgEl.onload = () => {
             if (loaderEl) loaderEl.style.display = 'none';
             imgEl.style.display = 'block';
           };
-          imgEl.src = rendered.dataUrl;
-          // Фоновая предзагрузка следующей PDF-страницы
-          if (currentIndex + 1 < pages.length) {
-            renderPdfPageToDataUrl(pages[currentIndex + 1].localPage).catch(() => {});
+          imgEl.src = renderedLeft.dataUrl;
+          if (imgRightEl && renderedRight) {
+            imgRightEl.onload = () => { imgRightEl.style.display = 'block'; };
+            imgRightEl.src = renderedRight.dataUrl;
+          }
+          const prefetchIdx = spreadRight ? currentIndex + 2 : currentIndex + 1;
+          if (prefetchIdx < pages.length) {
+            renderPdfPageToDataUrl(pages[prefetchIdx].localPage).catch(() => {});
           }
         }
       } catch (err) {
@@ -1385,14 +1434,14 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
   tocCloseBtn?.addEventListener('click', () => tocSheet?.classList.remove('open'));
   prevBtn?.addEventListener('click', () => {
     if (format === 'images' || format === 'pdf') {
-      goToIndex(currentIndex - 1);
+      goToIndex(currentIndex - pageStep());
     } else if (settings.viewMode === 'swipe') {
       goToTextPage(textCurrentPage - 1);
     }
   });
   nextBtn?.addEventListener('click', () => {
     if (format === 'images' || format === 'pdf') {
-      goToIndex(currentIndex + 1);
+      goToIndex(currentIndex + pageStep());
     } else if (settings.viewMode === 'swipe') {
       goToTextPage(textCurrentPage + 1);
     }
@@ -1508,10 +1557,10 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
       else if (tocSheet?.classList.contains('open')) tocSheet.classList.remove('open');
       else close();
     } else if (!isTyping && e.key === 'ArrowRight') {
-      if (format === 'images' || format === 'pdf') goToIndex(currentIndex + 1);
+      if (format === 'images' || format === 'pdf') goToIndex(currentIndex + pageStep());
       else if (settings.viewMode === 'swipe') goToTextPage(textCurrentPage + 1);
     } else if (!isTyping && e.key === 'ArrowLeft') {
-      if (format === 'images' || format === 'pdf') goToIndex(currentIndex - 1);
+      if (format === 'images' || format === 'pdf') goToIndex(currentIndex - pageStep());
       else if (settings.viewMode === 'swipe') goToTextPage(textCurrentPage - 1);
     }
   });

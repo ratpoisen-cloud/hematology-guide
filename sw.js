@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gem-ref-v85';
+const CACHE_NAME = 'gem-ref-v95';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS_TO_CACHE = [
   './manifest-dark.json',
   './css/style.css',
   './css/ui.css',
+  './css/desktop.css',
   './js/app.js',
   './js/ui.js',
   './js/search-engine.js',

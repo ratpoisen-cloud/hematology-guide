@@ -1,5 +1,5 @@
 import { HematologySearchEngine } from './search-engine.js';
-import { createReader } from './reader.js';
+import { createReader } from './reader.js?v=94';
 import { getAllNotes, deleteNote, saveCustomMaterial, exportNotesJSON } from './storage.js';
 import {
   downloadBook,
@@ -1518,16 +1518,55 @@ function saveHomeWidgets(list) {
   localStorage.setItem('gem_home_widgets', JSON.stringify(list));
 }
 
+const CALC_PREVIEWS = {
+  bsa: 'Формула Mosteller · Рост, вес и расчёт доз химиотерапии',
+  anc: 'Абсолютное число нейтрофилов · Оценка степени нейтропении (CTCAE)',
+  crcl: 'Формула Cockcroft-Gault · Клиренс креатинина и коррекция доз',
+  '4t': 'Шкала 4T · Диагностика гепарин-индуцированной тромбоцитопении',
+  khorana: 'Шкала Хорана · Оценка риска ВТЭО при химиотерапии (ASCO / RUSSCO)',
+  geneva: 'Пересмотренная Женевская шкала вероятности ТЭЛА',
+  impede: 'Шкала IMPEDE VTE · Риск тромбозов при множественной миеломе',
+};
+
+function getWidgetPreviewData(w) {
+  if (!w) return { subtitle: 'Нажмите, чтобы выбрать быстрый доступ', cover: '' };
+  if (w.kind === 'calc') {
+    return { subtitle: CALC_PREVIEWS[w.id] || 'Быстрый клинический расчёт', cover: '' };
+  }
+  if (w.kind === 'book') {
+    const items = catalogData.filter((a) => a.source?.book_id === w.id);
+    const first = items[0];
+    const pages = items.reduce((s, a) => s + (Number(a.pdf?.pages) || Number(a.pages) || 0), 0);
+    const subtitle = first
+      ? `${first.source?.book || w.label}${items.length ? ` · ${items.length} ${pluralForm(items.length, ['глава', 'главы', 'глав'])}` : ''}${pages ? ` · ${pages} стр.` : ''}`
+      : 'Открыть учебник';
+    return { subtitle, cover: first?.source?.book_cover || '' };
+  }
+  if (w.kind === 'article') {
+    const art = catalogData.find((a) => a.id === w.id);
+    const subtitle = art
+      ? (art.snippet || art.quick_facts?.[0] || art.title || 'Открыть материал')
+      : 'Открыть протокол или статью';
+    return { subtitle, cover: '' };
+  }
+  return { subtitle: '', cover: '' };
+}
+
 function renderHomeWidgets() {
   if (!homeWidgetsRow) return;
   const list = getHomeWidgets();
   homeWidgetsRow.innerHTML = list.map((w, idx) => {
     const kind = w?.sub || 'Быстро';
     const title = w?.label || '+ Добавить';
+    const prev = getWidgetPreviewData(w);
     return `
       <button type="button" class="home-widget-btn ${homeWidgetsEditing ? 'is-editing' : ''}" data-widget-slot="${idx}">
-        <span class="home-widget-kind">${escapeHtml(kind)}</span>
-        <span class="home-widget-title">${escapeHtml(title)}</span>
+        <span class="home-widget-content">
+          <span class="home-widget-kind">${escapeHtml(kind)}</span>
+          <span class="home-widget-title">${escapeHtml(title)}</span>
+          ${prev.subtitle ? `<span class="home-widget-preview">${escapeHtml(prev.subtitle)}</span>` : ''}
+        </span>
+        ${prev.cover ? `<img class="home-widget-thumb" src="${escapeHtml(prev.cover)}" alt="" loading="lazy">` : '<span class="home-widget-arrow" aria-hidden="true">→</span>'}
         ${homeWidgetsEditing ? '<span class="home-widget-edit-badge" aria-hidden="true">✎</span>' : ''}
       </button>
     `;
