@@ -1653,14 +1653,51 @@ function initHomeScreen() {
   homeWidgetSearch?.addEventListener('input', (e) => renderWidgetPickerOptions(e.target.value));
 }
 
+function animateLogoMorph(fromEl, toEl) {
+  if (!fromEl || !toEl) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const fromRect = fromEl.getBoundingClientRect();
+  if (!fromRect.width || !fromRect.height) return;
+
+  requestAnimationFrame(() => {
+    const toRect = toEl.getBoundingClientRect();
+    if (!toRect.width || !toRect.height) return;
+    const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
+    const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
+    const scale = fromRect.width / toRect.width;
+
+    toEl.animate(
+      [
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
+        { transform: 'translate3d(0, 0, 0) scale(1)' }
+      ],
+      { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+  });
+}
+
 function navigateToTab(tab, options = {}) {
+  const prevTab = currentTab;
+  const wasHome = prevTab === 'home' && homeView && homeView.style.display !== 'none';
   currentTab = tab;
   const isHome = tab === 'home';
+
+  const homeLogoEl = homeView?.querySelector('.home-logo');
+  const brandLogoEl = brandHomeBtn?.querySelector('.brand-logo');
+  const fromRectEl = wasHome && !isHome ? homeLogoEl : (!wasHome && isHome ? brandLogoEl : null);
+  const fromRect = fromRectEl ? fromRectEl.getBoundingClientRect() : null;
 
   if (homeView) homeView.style.display = isHome ? 'flex' : 'none';
   if (appHeader) appHeader.style.display = isHome ? 'none' : 'block';
   if (dockBar) dockBar.style.display = isHome ? 'none' : 'block';
   document.body.classList.toggle('on-home', isHome);
+
+  if (fromRect && fromRect.width > 0) {
+    const targetLogo = isHome ? homeLogoEl : brandLogoEl;
+    if (targetLogo) {
+      animateLogoMorph({ getBoundingClientRect: () => fromRect }, targetLogo);
+    }
+  }
 
   if (isHome) {
     searchView.style.display = 'none';
