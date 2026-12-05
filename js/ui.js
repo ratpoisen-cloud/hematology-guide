@@ -112,6 +112,7 @@ else calcView?.prepend(live);
 
 let liveRow = null;
 let prevCard = null;
+let lastHeight = window.innerHeight;
 let queued = false;
 function updateLive() {
   queued = false;
@@ -126,14 +127,14 @@ function updateLive() {
   }
   const top = header.offsetHeight;
   const bottom = window.innerHeight - 90;
-  if (card !== prevCard) {
+  const box = liveRow.getBoundingClientRect();
+  const visible = box.top >= top + 10 && box.bottom <= bottom + 10;
+  if (card !== prevCard || window.innerHeight !== lastHeight) {
     prevCard = card;
-    const initBox = liveRow.getBoundingClientRect();
-    const needsBar = initBox.top >= bottom - 40 || card.scrollHeight > (bottom - top);
+    lastHeight = window.innerHeight;
+    const needsBar = !visible || box.bottom > bottom + 10 || card.scrollHeight > (bottom - top);
     live.classList.toggle('is-needed', needsBar);
   }
-  const box = liveRow.getBoundingClientRect();
-  const visible = box.top < bottom - 40 && box.bottom > top + 40;
   live.style.setProperty('--live-top', `${top + 8}px`);
   live.querySelector('small').textContent = liveRow.querySelector('.metric-caption').textContent;
   const numbers = $$('.metric-number', liveRow);
