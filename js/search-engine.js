@@ -132,9 +132,21 @@ export class HematologySearchEngine {
     const rawTokens = this.tokenize(query);
     if (rawTokens.length === 0) return [];
 
+    const CYR_TO_LAT = { а: 'a', в: 'b', е: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', х: 'x' };
+    const LAT_TO_CYR = Object.fromEntries(Object.entries(CYR_TO_LAT).map(([c, l]) => [l, c]));
+    const searchTokens = new Set();
+    rawTokens.forEach(token => {
+      searchTokens.add(token);
+      if (/^[a-zа-я]\d+/.test(token)) {
+        const ch = token[0];
+        if (CYR_TO_LAT[ch]) searchTokens.add(CYR_TO_LAT[ch] + token.slice(1));
+        if (LAT_TO_CYR[ch]) searchTokens.add(LAT_TO_CYR[ch] + token.slice(1));
+      }
+    });
+
     const unitScores = new Map();
 
-    rawTokens.forEach(token => {
+    searchTokens.forEach(token => {
       for (const [indexWord, postings] of this.index.entries()) {
         let matchWeight = 0;
         if (indexWord === token) matchWeight = 3.0;

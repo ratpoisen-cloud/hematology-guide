@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Гематология</title>
   
   <link rel="manifest" href="./manifest.json">
@@ -15,8 +15,8 @@
   <meta name="apple-mobile-web-app-title" content="Гематология">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 
-  <link rel="stylesheet" href="./css/style.css?v=71">
-  <link rel="stylesheet" href="./css/ui.css?v=71">
+  <link rel="stylesheet" href="./css/style.css?v=72">
+  <link rel="stylesheet" href="./css/ui.css?v=72">
   <script>
     try {
       if (localStorage.getItem('gem_app_theme') === 'dark') {
@@ -544,13 +544,18 @@
               <span class="checkbox-points" style="color:#059669; background:rgba(5,150,105,0.1);">-3</span>
             </label>
 
+            <label class="checkbox-item">
+              <input type="checkbox" id="impedeDox" onchange="calculateIMPEDE()">
+              <span><strong>D</strong>: Доксорубицин / полихимиотерапия</span>
+              <span class="checkbox-points">+3</span>
+            </label>
+
             <div class="field-item">
-              <label class="field-label" for="impedeSteroidDox"><strong>D</strong>: Дексаметазон или Доксорубицин</label>
+              <label class="field-label" for="impedeSteroidDox"><strong>D</strong>: Дексаметазон (глюкокортикоиды)</label>
               <select id="impedeSteroidDox" class="text-input" onchange="calculateIMPEDE()">
-                <option value="0" selected>Нет данных препаратов (0 баллов)</option>
-                <option value="4">Дексаметазон высокие дозы (≥480 мг/мес) (+4)</option>
-                <option value="3">Доксорубицин / полихимиотерапия (+3)</option>
-                <option value="2">Дексаметазон низкие дозы (&lt;480 мг/мес) (+2)</option>
+                <option value="0" selected>Без дексаметазона (0 баллов)</option>
+                <option value="4">Дексаметазон высокие дозы (≥160 мг/мес) (+4)</option>
+                <option value="2">Дексаметазон низкие дозы (&lt;160 мг/мес) (+2)</option>
               </select>
             </div>
 
@@ -787,7 +792,7 @@
   <!-- Toast Notification -->
   <div class="toast-popup" id="toastPopup" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=71"></script>
-  <script type="module" src="./js/ui.js?v=71"></script>
+  <script type="module" src="./js/app.js?v=72"></script>
+  <script type="module" src="./js/ui.js?v=72"></script>
 </body>
 </html>

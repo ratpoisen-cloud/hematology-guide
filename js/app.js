@@ -1,6 +1,6 @@
 import { HematologySearchEngine } from './search-engine.js';
 import { createReader } from './reader.js';
-import { getAllNotes, deleteNote, saveCustomMaterial } from './storage.js';
+import { getAllNotes, deleteNote, saveCustomMaterial, exportNotesJSON } from './storage.js';
 import {
   downloadBook,
   removeBookCache,
@@ -1767,7 +1767,13 @@ async function renderBookmarks() {
       emerald: { label: 'Заметка', hex: '#059669' },
     };
 
-    bookmarksList.innerHTML = notes.map(n => {
+    const exportBar = `
+      <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-bottom: 4px;">
+        <button type="button" class="btn-secondary" id="exportNotesBtn" style="font-size: 0.82rem; min-height: 36px; padding: 0 14px;">Экспорт заметок (JSON)</button>
+      </div>
+    `;
+
+    bookmarksList.innerHTML = exportBar + notes.map(n => {
       const col = COLOR_MAP[n.color] || COLOR_MAP.blue;
       const dateStr = new Date(n.updatedAt || n.createdAt).toLocaleDateString('ru-RU');
       return `
@@ -1787,6 +1793,18 @@ async function renderBookmarks() {
         </article>
       `;
     }).join('');
+
+    document.getElementById('exportNotesBtn')?.addEventListener('click', async () => {
+      const jsonStr = await exportNotesJSON();
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gem-notes-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Заметки экспортированы в JSON');
+    });
 
     bookmarksList.querySelectorAll('.note-bookmark-card').forEach(card => {
       card.addEventListener('click', (e) => {
@@ -1898,21 +1916,27 @@ window.calculateANC = function() {
   const wbc = parseFloat(document.getElementById('ancWBC').value);
   const segs = parseFloat(document.getElementById('ancSegs').value) || 0;
   const bands = parseFloat(document.getElementById('ancBands').value) || 0;
+  const risk = document.getElementById('ancRisk');
+  const resEl = document.getElementById('ancResult');
 
-  if (wbc >= 0) {
-    const anc = wbc * (segs + bands) / 100;
-    animateMetricValue('ancResult', anc, 2, '×10⁹/л');
+  if (Number.isNaN(wbc)) return;
+  if (wbc < 0 || wbc > 1000 || segs < 0 || segs > 100 || bands < 0 || bands > 100 || (segs + bands) > 100) {
+    if (resEl) resEl.innerHTML = '— <span class="metric-unit">×10⁹/л</span>';
+    risk.innerHTML = '<span style="color:#d97706; font-weight:600;">Проверьте значения:</span> лейкоциты 0–1000×10⁹/л, сумма нейтрофилов (сегм. + пал.) не должна превышать 100%.';
+    return;
+  }
 
-    const risk = document.getElementById('ancRisk');
-    if (anc < 0.5) {
-      risk.innerHTML = '<span style="color:#e11d48; font-weight:600;">Агранулоцитоз (CTCAE 4) — критический риск инфекций</span>';
-    } else if (anc < 1.0) {
-      risk.innerHTML = '<span style="color:#d97706; font-weight:600;">Нейтропения 3 степени</span>';
-    } else if (anc < 1.5) {
-      risk.innerHTML = '<span style="color:#d97706; font-weight:600;">Нейтропения 2 степени</span>';
-    } else {
-      risk.innerHTML = '<span style="color:#059669; font-weight:600;">Показатели в пределах нормы</span>';
-    }
+  const anc = wbc * (segs + bands) / 100;
+  animateMetricValue('ancResult', anc, 2, '×10⁹/л');
+
+  if (anc < 0.5) {
+    risk.innerHTML = '<span style="color:#e11d48; font-weight:600;">Агранулоцитоз (CTCAE 4) — критический риск инфекций</span>';
+  } else if (anc < 1.0) {
+    risk.innerHTML = '<span style="color:#d97706; font-weight:600;">Нейтропения 3 степени</span>';
+  } else if (anc < 1.5) {
+    risk.innerHTML = '<span style="color:#d97706; font-weight:600;">Нейтропения 2 степени</span>';
+  } else {
+    risk.innerHTML = '<span style="color:#059669; font-weight:600;">Показатели в пределах нормы</span>';
   }
 };
 
@@ -1937,23 +1961,29 @@ window.calculateCrCl = function() {
   const age = parseFloat(document.getElementById('crclAge').value);
   const weight = parseFloat(document.getElementById('crclWeight').value);
   const creat = parseFloat(document.getElementById('crclCreatinine').value);
-  
-  if (age > 0 && weight > 0 && creat > 0) {
-    const k = crclGender === 'male' ? 1.23 : 1.05;
-    const crcl = ((140 - age) * weight * k) / creat;
+  const advice = document.getElementById('crclAdvice');
+  const resEl = document.getElementById('crclResult');
 
-    animateMetricValue('crclResult', crcl, 1, 'мл/мин');
+  if (Number.isNaN(age) || Number.isNaN(weight) || Number.isNaN(creat)) return;
+  if (age < 18 || age > 110 || weight < 25 || weight > 250 || creat < 15 || creat > 2000) {
+    if (resEl) resEl.innerHTML = '— <span class="metric-unit">мл/мин</span>';
+    advice.innerHTML = '<span style="color:#d97706; font-weight:600;">Проверьте диапазон:</span> возраст 18–110 лет, вес 25–250 кг, креатинин 15–2000 мкмоль/л.';
+    return;
+  }
 
-    const advice = document.getElementById('crclAdvice');
-    if (crcl >= 60) {
-      advice.innerHTML = '<span style="color:#059669; font-weight:600;">Нормальная функция или лёгкое снижение (ХБП 1–2).</span> Стандартные дозы цитостатиков.';
-    } else if (crcl >= 30) {
-      advice.innerHTML = '<span style="color:#d97706; font-weight:600;">Умеренное снижение (ХБП 3 ст.).</span> Леналидомид: редукция до 10 мг/сут. Контроль бисфосфонатов.';
-    } else if (crcl >= 15) {
-      advice.innerHTML = '<span style="color:#e11d48; font-weight:600;">Тяжёлое снижение (ХБП 4 ст.).</span> Леналидомид: 15 мг через день или 5 мг/сут. НМГ строго по анти-Ха.';
-    } else {
-      advice.innerHTML = '<span style="color:#e11d48; font-weight:700;">Терминальная ХБП / Диализ.</span> Требуется строгая редукция цитостатиков. Леналидомид 5 мг после диализа.';
-    }
+  const k = crclGender === 'male' ? 1.23 : 1.05;
+  const crcl = ((140 - age) * weight * k) / creat;
+
+  animateMetricValue('crclResult', crcl, 1, 'мл/мин');
+
+  if (crcl >= 60) {
+    advice.innerHTML = '<span style="color:#059669; font-weight:600;">Нормальная функция или лёгкое снижение (ХБП 1–2).</span> Стандартные дозы цитостатиков.';
+  } else if (crcl >= 30) {
+    advice.innerHTML = '<span style="color:#d97706; font-weight:600;">Умеренное снижение (ХБП 3 ст.).</span> Леналидомид: редукция до 10 мг/сут. Контроль бисфосфонатов.';
+  } else if (crcl >= 15) {
+    advice.innerHTML = '<span style="color:#e11d48; font-weight:600;">Тяжёлое снижение (ХБП 4 ст.).</span> Леналидомид: 15 мг через день или 5 мг/сут. НМГ строго по анти-Ха.';
+  } else {
+    advice.innerHTML = '<span style="color:#e11d48; font-weight:700;">Терминальная ХБП / Диализ.</span> Требуется строгая редукция цитостатиков. Леналидомид 5 мг после диализа.';
   }
 };
 
@@ -2022,8 +2052,10 @@ window.calculateKhorana = function() {
   const riskElem = document.getElementById('khoranaRisk');
   if (total === 0) {
     riskElem.innerHTML = '<span style="color:#059669; font-weight:600;">0 баллов: Низкий риск ВТЭО (1.5%).</span> Медикаментозная тромбопрофилактика не показана.';
-  } else if (total <= 2) {
-    riskElem.innerHTML = '<span style="color:#d97706; font-weight:600;">1–2 балла: Промежуточный риск (3.8–4.8%).</span> Рутинная профилактика не требуется. Динамическое наблюдение.';
+  } else if (total === 1) {
+    riskElem.innerHTML = '<span style="color:#d97706; font-weight:600;">1 балл: Промежуточный риск (3.8%).</span> Рутинная профилактика не требуется. Динамическое наблюдение.';
+  } else if (total === 2) {
+    riskElem.innerHTML = '<span style="color:#d97706; font-weight:600;">2 балла: Умеренный риск ВТЭО (4.8%).</span> Рассмотреть медикаментозную тромбопрофилактику (ПОАК / НМГ) при низком риске кровотечений (ASCO).';
   } else {
     riskElem.innerHTML = '<span style="color:#e11d48; font-weight:600;">≥ 3 баллов: Высокий риск ВТЭО (6.7–7.1%)!</span> Рекомендована медикаментозная тромбопрофилактика (ПОАК: апиксабан 2.5 мг 2 р/сут, ривароксабан 10 мг/сут или НМГ) при отсутствии высокого риска кровотечений (RUSSCO / ASCO).';
   }
@@ -2059,13 +2091,14 @@ window.calculateIMPEDE = function() {
   const bmi = document.getElementById('impedeBmi').checked ? 1 : 0;
   const fracture = document.getElementById('impedeFracture').checked ? 4 : 0;
   const esa = document.getElementById('impedeEsa').checked ? 1 : 0;
+  const dox = document.getElementById('impedeDox')?.checked ? 3 : 0;
   const steroidDox = parseInt(document.getElementById('impedeSteroidDox').value, 10) || 0;
   const asian = document.getElementById('impedeAsian').checked ? -3 : 0;
   const vte = document.getElementById('impedeVTE').checked ? 5 : 0;
   const cvc = document.getElementById('impedeCVC').checked ? 2 : 0;
   const proph = parseInt(document.getElementById('impedeProphylaxis').value, 10) || 0;
 
-  const total = imid + bmi + fracture + esa + steroidDox + asian + vte + cvc + proph;
+  const total = imid + bmi + fracture + esa + dox + steroidDox + asian + vte + cvc + proph;
   animateMetricValue('impedeScore', total, 0, 'баллов');
 
   const riskElem = document.getElementById('impedeRisk');
