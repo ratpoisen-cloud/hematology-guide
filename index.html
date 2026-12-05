@@ -15,8 +15,8 @@
   <meta name="apple-mobile-web-app-title" content="Гематология">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 
-  <link rel="stylesheet" href="./css/style.css?v=72">
-  <link rel="stylesheet" href="./css/ui.css?v=72">
+  <link rel="stylesheet" href="./css/style.css?v=73">
+  <link rel="stylesheet" href="./css/ui.css?v=73">
   <script>
     try {
       if (localStorage.getItem('gem_app_theme') === 'dark') {
@@ -37,7 +37,9 @@
     <!-- Home Start Screen (without bottom dock bar) -->
     <main class="home-view" id="homeView">
       <div class="home-top-bar">
-        <span class="home-status-dot" aria-hidden="true"></span>
+        <div class="home-logo-wrap">
+          <img src="./icons/icon.svg" alt="Логотип" class="home-logo" width="44" height="44">
+        </div>
         <div class="home-top-actions">
           <button type="button" class="theme-toggle-btn" id="homeSearchBtn" aria-label="Поиск по справочнику и калькуляторам" title="Поиск">
             <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
@@ -47,9 +49,6 @@
       </div>
 
       <section class="home-hero">
-        <div class="home-logo-wrap">
-          <img src="./icons/icon.svg" alt="Логотип" class="home-logo" width="68" height="68">
-        </div>
         <h1 class="home-title">Справочник гематолога</h1>
         <p class="home-date" id="homeDate"></p>
       </section>
@@ -792,7 +791,7 @@
   <!-- Toast Notification -->
   <div class="toast-popup" id="toastPopup" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=72"></script>
-  <script type="module" src="./js/ui.js?v=72"></script>
+  <script type="module" src="./js/app.js?v=73"></script>
+  <script type="module" src="./js/ui.js?v=73"></script>
 </body>
 </html>

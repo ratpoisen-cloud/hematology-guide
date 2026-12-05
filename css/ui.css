@@ -111,12 +111,11 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
 .cr-card-btn { border-radius: 12px; }
 
 /* ---------- Главный экран ---------- */
-.home-view { gap: 22px; padding-top: 10px; }
-.home-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mint) 18%, transparent); }
-.home-hero { align-items: flex-start; text-align: left; padding: 4px 2px 0; }
-.home-logo-wrap { margin-bottom: 14px; }
-.home-logo { width: 56px; height: 56px; filter: drop-shadow(0 8px 18px rgba(255,51,85,.3)) !important; }
+.home-view { gap: 18px; padding-top: 10px; }
+.home-top-bar { align-items: center; }
+.home-hero { align-items: flex-start; text-align: left; padding: 0 2px; }
+.home-logo-wrap { margin-bottom: 0; flex: none; }
+.home-logo { width: 44px; height: 44px; filter: drop-shadow(0 6px 14px rgba(255,51,85,.28)) !important; }
 .home-view.home-animate .home-logo-wrap { animation: homeLogoReveal .55s var(--spring) backwards; }
 .home-title { font-size: clamp(1.8rem, 8vw, 2.4rem); letter-spacing: -.045em; line-height: 1.05; max-width: 11ch; }
 .home-date { font-size: .92rem; margin-top: 8px; }
