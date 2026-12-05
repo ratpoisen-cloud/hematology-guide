@@ -68,6 +68,22 @@ const itemCount = document.getElementById('itemCount');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const homeThemeToggleBtn = document.getElementById('homeThemeToggleBtn');
 const homeSearchBtn = document.getElementById('homeSearchBtn');
+const headerBackBtn = document.getElementById('headerBackBtn');
+let headerBackHandler = null;
+function setHeaderBack(handler, label = 'Назад') {
+  headerBackHandler = typeof handler === 'function' ? handler : null;
+  if (!headerBackBtn) return;
+  if (headerBackHandler) {
+    headerBackBtn.style.display = 'inline-flex';
+    headerBackBtn.title = label;
+    headerBackBtn.setAttribute('aria-label', label);
+  } else {
+    headerBackBtn.style.display = 'none';
+  }
+}
+headerBackBtn?.addEventListener('click', () => {
+  if (headerBackHandler) headerBackHandler();
+});
 const dockButtons = document.querySelectorAll('.dock-btn');
 
 // App Theme Switcher (Light / Dark)
@@ -435,6 +451,7 @@ function getBackState() {
 }
 
 function renderSectionTiles() {
+  setHeaderBack(null);
   navTitle.textContent = 'Источники';
   const visualItems = catalogData.filter(a => a.type === 'visual' || a.type === 'fb2' || a.targetSection === 'books');
   const bookIds = new Set(visualItems.map(a => a.source?.book_id).filter(Boolean));
@@ -527,13 +544,14 @@ async function renderMyMaterialsTiles() {
 
   const toolbarHtml = `
     <div class="book-chapter-toolbar">
-      <button class="back-tile" id="backToSectionsBtn">← В источники</button>
       <button type="button" class="materials-upload-pill" id="myMaterialsAddBtn" style="margin-left: auto;">
         <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
         <span>Загрузить</span>
       </button>
     </div>
   `;
+
+  setHeaderBack(() => setNavLevel('sources'), '← В источники');
 
   if (!customItems.length) {
     articlesList.innerHTML = toolbarHtml + `
@@ -706,7 +724,7 @@ async function renderBookTiles() {
   const books = [...groups.values()];
   itemCount.textContent = `${books.length} ${pluralForm(books.length, ['учебник', 'учебника', 'учебников'])}`;
 
-  articlesList.innerHTML = `<button class="back-tile" id="backToSectionsBtn">← В источники</button>` + books.map((book, index) => {
+  articlesList.innerHTML = books.map((book, index) => {
     const cover = book.cover
       ? `<span class="source-tile-cover"><img src="${book.cover}" alt="Обложка учебника" loading="lazy"></span>`
       : `<span class="source-tile-icon">${SOURCE_ICON_BOOK}</span>`;
@@ -725,7 +743,7 @@ async function renderBookTiles() {
   `;
   }).join('');
 
-  document.getElementById('backToSectionsBtn').addEventListener('click', () => setNavLevel('sources'));
+  setHeaderBack(() => setNavLevel('sources'), '← В источники');
 
   articlesList.querySelectorAll('.source-tile').forEach(tile => {
     tile.addEventListener('click', () => {
@@ -930,10 +948,9 @@ function renderResults(results, showBack = false, calcResults = []) {
 
   const back = getBackState();
   const showBookDl = showBack && activeBookFilter && activeBookFilter !== 'all' && activeBookFilter !== 'emergency' && activeBookFilter !== 'my-materials' && activeBookFilter !== 'cr-rf';
-  const backTile = showBack
+  const backTile = showBookDl
     ? `<div class="book-chapter-toolbar">
-        <button class="back-tile" id="backToSourcesBtn">${back.label}</button>
-        ${showBookDl ? renderDownloadButtonHtml(activeBookFilter) : ''}
+        ${renderDownloadButtonHtml(activeBookFilter)}
       </div>`
     : '';
 
@@ -956,9 +973,10 @@ function renderResults(results, showBack = false, calcResults = []) {
   ` : '';
 
   const bindBack = () => {
-    const backBtn = document.getElementById('backToSourcesBtn');
-    if (backBtn) {
-      backBtn.addEventListener('click', () => {
+    if (!showBack) {
+      setHeaderBack(null);
+    } else {
+      setHeaderBack(() => {
         if (back.target === 'calc' && calcReturnContext) {
           const returnCalcId = calcReturnContext.calcId;
           calcReturnContext = null;
@@ -974,7 +992,7 @@ function renderResults(results, showBack = false, calcResults = []) {
         } else {
           setActiveBookFilter('all');
         }
-      });
+      }, back.label);
     }
     articlesList.querySelectorAll('[data-download-book]').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -1280,12 +1298,12 @@ function calcTile(meta, index, showGroup = false) {
 }
 
 function bindCalcBack(handler, label = '← Назад') {
-  calcGroupsEl.innerHTML = `<button class="back-tile" id="backToCalcGroupsBtn">${label}</button>`;
-  document.getElementById('backToCalcGroupsBtn').addEventListener('click', () => {
+  calcGroupsEl.innerHTML = '';
+  setHeaderBack(() => {
     handler();
     renderCalcGroups();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  }, label);
 }
 
 function resetCalcQuery() {
@@ -1395,16 +1413,20 @@ function renderCalcGroups() {
     });
   } else if (activeCalcId !== null) {
     const meta = metas.find(m => m.id === activeCalcId) || metas[0];
-    navTitle.textContent = meta.title;
-    itemCount.textContent = 'Калькулятор';
+    navTitle.textContent = 'Калькуляторы';
+    if (itemCount) itemCount.style.display = 'none';
     const parentTitle = meta.group?.title || 'Калькуляторы';
     bindCalcBack(() => {
       activeCalcId = null;
       if (meta.groupId) activeCalcGroup = meta.groupId;
     }, `← В ${parentTitle}`);
   } else if (activeCalcGroup === 'all') {
+    setHeaderBack(null);
     navTitle.textContent = 'Калькуляторы';
-    itemCount.textContent = `${CALC_GROUPS.length} ${pluralForm(CALC_GROUPS.length, ['группа', 'группы', 'групп'])}`;
+    if (itemCount) {
+      itemCount.style.display = 'block';
+      itemCount.textContent = `${CALC_GROUPS.length} ${pluralForm(CALC_GROUPS.length, ['группа', 'группы', 'групп'])}`;
+    }
     calcGroupsEl.innerHTML = CALC_GROUPS.map((group, index) => {
       const count = metas.filter(m => m.groupId === group.id).length;
       return `
@@ -1429,7 +1451,10 @@ function renderCalcGroups() {
     const group = CALC_GROUPS.find(g => g.id === activeCalcGroup);
     const items = metas.filter(m => m.groupId === activeCalcGroup);
     navTitle.textContent = group?.title || 'Калькуляторы';
-    itemCount.textContent = `${items.length} ${pluralForm(items.length, ['инструмент', 'инструмента', 'инструментов'])}`;
+    if (itemCount) {
+      itemCount.style.display = 'block';
+      itemCount.textContent = `${items.length} ${pluralForm(items.length, ['инструмент', 'инструмента', 'инструментов'])}`;
+    }
     bindCalcBack(() => { activeCalcGroup = 'all'; }, '← В калькуляторы');
     calcGroupsEl.insertAdjacentHTML('beforeend', items.map((m, i) => calcTile(m, i)).join(''));
     calcGroupsEl.querySelectorAll('[data-calc-target]').forEach(tile => {
@@ -1747,6 +1772,7 @@ function navigateToTab(tab, options = {}) {
     renderCalcGroups();
     itemCount.style.display = 'block';
   } else if (tab === 'bookmarks') {
+    setHeaderBack(null);
     searchView.style.display = 'none';
     calcView.style.display = 'none';
     bookmarksView.style.display = 'block';

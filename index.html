@@ -15,8 +15,8 @@
   <meta name="apple-mobile-web-app-title" content="Гематология">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 
-  <link rel="stylesheet" href="./css/style.css?v=75">
-  <link rel="stylesheet" href="./css/ui.css?v=75">
+  <link rel="stylesheet" href="./css/style.css?v=84">
+  <link rel="stylesheet" href="./css/ui.css?v=84">
   <script>
     try {
       if (localStorage.getItem('gem_app_theme') === 'dark') {
@@ -110,11 +110,14 @@
         <div class="title-row">
           <div class="brand-lockup" id="brandHomeBtn" role="button" tabindex="0" title="На главную">
             <img src="./icons/icon.svg" alt="" class="brand-logo" width="38" height="38">
-            <h1 class="nav-title">Источники</h1>
           </div>
+          <h1 class="nav-title">Источники</h1>
           <div class="header-right">
             <div id="itemCount" class="header-count" aria-live="polite">0 записей</div>
-            <button type="button" class="theme-toggle-btn" id="themeToggleBtn" aria-label="Переключить тему" title="Светлая / тёмная тема"></button>
+            <button type="button" class="header-back-btn back-tile" id="headerBackBtn" style="display: none;" aria-label="Назад" title="Назад">
+              <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+              <span>Назад</span>
+            </button>
           </div>
         </div>
 
@@ -791,7 +794,7 @@
   <!-- Toast Notification -->
   <div class="toast-popup" id="toastPopup" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=75"></script>
-  <script type="module" src="./js/ui.js?v=75"></script>
+  <script type="module" src="./js/app.js?v=84"></script>
+  <script type="module" src="./js/ui.js?v=84"></script>
 </body>
 </html>

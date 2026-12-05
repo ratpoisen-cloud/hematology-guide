@@ -99,15 +99,19 @@ $$('#calcView .panel-card').forEach((card) => {
   });
 });
 
-// Плавающий результат, пока основная панель за пределами экрана
+// Плавающий результат над калькулятором (на всю ширину карточки), пока основная панель за пределами экрана
+const header = document.getElementById('appHeader');
+const calcView = document.getElementById('calcView');
 const live = document.createElement('button');
 live.type = 'button';
 live.className = 'ui-live';
 live.innerHTML = '<i aria-hidden="true"></i><small></small><b></b>';
-document.body.append(live);
-const header = document.getElementById('appHeader');
-const calcView = document.getElementById('calcView');
+const calcGrid = calcView?.querySelector('.calc-grid');
+if (calcGrid) calcGrid.before(live);
+else calcView?.prepend(live);
+
 let liveRow = null;
+let prevCard = null;
 let queued = false;
 function updateLive() {
   queued = false;
@@ -115,10 +119,20 @@ function updateLive() {
   const single = calcView.style.display !== 'none' && calcView.querySelector('.calc-grid.calc-single');
   const card = single && $$('.panel-card', single).find((c) => c.style.display !== 'none');
   liveRow = card ? card.querySelector('.metric-display-row') : null;
-  if (!liveRow) { live.classList.remove('show'); return; }
-  const box = liveRow.getBoundingClientRect();
+  if (!liveRow) {
+    prevCard = null;
+    live.classList.remove('is-needed', 'show');
+    return;
+  }
   const top = header.offsetHeight;
   const bottom = window.innerHeight - 90;
+  if (card !== prevCard) {
+    prevCard = card;
+    const initBox = liveRow.getBoundingClientRect();
+    const needsBar = initBox.top >= bottom - 40 || card.scrollHeight > (bottom - top);
+    live.classList.toggle('is-needed', needsBar);
+  }
+  const box = liveRow.getBoundingClientRect();
   const visible = box.top < bottom - 40 && box.bottom > top + 40;
   live.style.setProperty('--live-top', `${top + 8}px`);
   live.querySelector('small').textContent = liveRow.querySelector('.metric-caption').textContent;
