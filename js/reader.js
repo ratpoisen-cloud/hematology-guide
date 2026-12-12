@@ -919,7 +919,11 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
           console.warn('Could not read custom markdown blob:', err);
         }
       }
-      bodyHtml = parseMarkdown(currentArticle.content_markdown || '');
+      // The reader supplies the document title in both reading modes.
+      const markdown = currentArticle.content_markdown || '';
+      const firstHeading = markdown.match(/^\s*#\s+([^\r\n]+)(?:\r?\n|$)/);
+      const repeated = firstHeading && firstHeading[1].trim() === currentArticle.title.trim();
+      bodyHtml = parseMarkdown(repeated ? markdown.slice(firstHeading[0].length) : markdown);
     }
 
     cachedTextBodyHtml = bodyHtml;
@@ -1188,7 +1192,12 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
       notesListEl.querySelectorAll('[data-del-note]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = btn.getAttribute('data-del-note');
+          if (!window.confirm('Удалить эту заметку?')) return;
           await deleteNote(id);
+          if (editingNoteId === id) {
+            editingNoteId = null;
+            noteInput.value = '';
+          }
           articleNotes = articleNotes.filter((x) => x.id !== id);
           renderNotesListInSheet();
           updateNoteBadge();
@@ -1247,6 +1256,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
   }
 
   async function open(article, targetPage = null) {
+    document.getElementById('toastPopup')?.classList.remove('show');
     clearTimeout(scrollProgressTimer);
     if (scrollObserver) {
       scrollObserver.disconnect();

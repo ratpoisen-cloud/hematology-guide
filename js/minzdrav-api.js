@@ -123,7 +123,7 @@ export async function searchMinzdravRegistry({ query = '', page = 1, pageSize = 
 
   const items = rawList.map((item) => {
     const codeVer = item.CodeVersion || (item.Code ? `${item.Code}_${item.Version || 1}` : String(item.Id));
-    let year = '2024';
+    let year = '';
     if (item.PublishDateStr) {
       const match = item.PublishDateStr.match(/^(\d{4})/);
       if (match) year = match[1];
@@ -151,7 +151,7 @@ export async function searchMinzdravRegistry({ query = '', page = 1, pageSize = 
       title: item.Name || 'Клиническая рекомендация',
       year,
       publishDate: item.PublishDateStr || item.CreatedStr || null,
-      ageCategory: item.AgeCategoryStr || 'Взрослые, дети',
+      ageCategory: item.AgeCategoryStr || '',
       mkbCodes: mkbs,
       developers,
       pdfUrl,

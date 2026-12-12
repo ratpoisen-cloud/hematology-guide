@@ -71,6 +71,10 @@
     grid-row: 2;
   }
 
+  .home-block-head { min-height: 40px; }
+  .home-view > .home-block { align-self: stretch; }
+  .home-sections-list { flex: 1; }
+
   .home-widgets-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -88,6 +92,7 @@
   }
 
   .home-widget-content {
+    max-width: 76%;
     flex: 1;
     gap: 4px;
   }
@@ -129,8 +134,8 @@
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--tone, var(--violet)) 14%, transparent);
-    color: var(--tone, var(--violet));
+    background: var(--bg-card);
+    color: var(--text-primary);
     font-size: 1rem;
     font-weight: 700;
     flex: none;
@@ -350,4 +355,12 @@
   .results-grid > .cr-online-section {
     grid-column: 1 / -1;
   }
+}
+
+@media (min-width: 960px) {
+  /* Keep text and continuous pages between the toolbars. */
+  .reader-overlay:not(.reader-chrome-hidden):not(:has(.reader-stage--swipe))
+  :is(.reader-topbar, .reader-bottombar) { position: relative; flex: none; }
+  .reader-text-viewport { max-width: 820px; margin-inline: auto; }
+  .reader-bottombar > * { width: 100%; max-width: 820px; margin-inline: auto; }
 }

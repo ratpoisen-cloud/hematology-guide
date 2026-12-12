@@ -1,5 +1,5 @@
 import { HematologySearchEngine } from './search-engine.js';
-import { createReader } from './reader.js?v=94';
+import { createReader } from './reader.js?v=114';
 import { getAllNotes, deleteNote, saveCustomMaterial, exportNotesJSON } from './storage.js';
 import {
   downloadBook,
@@ -25,7 +25,7 @@ import {
   searchMinzdravRegistry,
   fetchMinzdravPdfBlob,
   findDownloadedCr,
-} from './minzdrav-api.js';
+} from './minzdrav-api.js?v=114';
 
 const searchEngine = new HematologySearchEngine();
 let currentTab = 'home';
@@ -40,6 +40,7 @@ let offlineSummaryMap = new Map();
 let reader = null;
 
 // Онлайн-поиск по Рубрикатору КР Минздрава РФ (внутри поиска)
+let crRequestId = 0;
 let crSearchOnlineActive = false;
 let crSearchOnlineQuery = '';
 let crSearchOnlineTotal = 0;
@@ -134,7 +135,7 @@ const bookmarksList = document.getElementById('bookmarksList');
 
 // Service Worker Registration + мгновенное обновление при смене версии
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+  window.addEventListener('load', async () => {
     let hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (hadController) {
@@ -142,6 +143,9 @@ if ('serviceWorker' in navigator) {
         window.location.reload();
       }
     });
+    // Let the first catalog download finish before the worker precaches it.
+    await appReady;
+    await catalogCacheReady;
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
@@ -228,8 +232,10 @@ function setNavLevel(level) {
 function performSearch() {
   const query = searchInput.value.trim();
 
+  const inRegistry = activeBookFilter === 'cr-rf';
+  searchInput.placeholder = inRegistry ? 'Название рекомендации' : 'Диагноз, ген или схема';
   if (bookFilterScroll) {
-    bookFilterScroll.style.display = (currentTab === 'search' && query.length > 0) ? 'flex' : 'none';
+    bookFilterScroll.style.display = (currentTab === 'search' && !inRegistry && query.length > 0) ? 'flex' : 'none';
   }
 
   // Навигация по разделам без поиска: разделы → учебники / мои материалы → статьи
@@ -265,8 +271,17 @@ function searchCalculators(query) {
 // Data Fetch & Engine Init
 async function init() {
   initHomeScreen();
+  navigateToTab('home');
+  homeView?.classList.add('home-animate');
   try {
     const res = await fetch('./data/catalog.json');
+    // Share the first response with the installing worker instead of downloading twice.
+    if (res.ok && 'serviceWorker' in navigator && !navigator.serviceWorker.controller && 'caches' in window) {
+      const copy = res.clone();
+      catalogCacheReady = caches.open('gem-ref-v114')
+        .then(cache => cache.put('./data/catalog.json', copy))
+        .catch(() => {}); // The worker will retry if storage was unavailable.
+    }
     catalogData = await res.json();
     try {
       const customItems = await loadCustomCatalogItems();
@@ -278,10 +293,10 @@ async function init() {
     }
     searchEngine.loadData(catalogData);
     renderBookFilters();
-    renderHomeWidgets();
     initCustomMaterialsModule();
-    navigateToTab('home');
-    if (homeView) homeView.classList.add('home-animate');
+    if (currentTab === 'home') renderHomeWidgets();
+    if (currentTab === 'search') performSearch();
+    if (currentTab === 'bookmarks') renderBookmarks();
   } catch (err) {
     console.error('Data load error:', err);
     articlesList.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 48px;">
@@ -769,7 +784,11 @@ async function loadOnlineCrForSearch(query) {
   const cleanQ = (query || '').trim();
   if (!cleanQ) return;
 
+  const requestId = ++crRequestId;
+  const stillCurrent = () => requestId === crRequestId && crSearchOnlineActive &&
+    currentTab === 'search' && searchInput.value.trim() === cleanQ;
   crSearchOnlineActive = true;
+  crSearchOnlineTotal = 0;
   crSearchOnlineQuery = cleanQ;
   crSearchOnlineLoading = true;
   crSearchOnlineError = null;
@@ -782,14 +801,17 @@ async function loadOnlineCrForSearch(query) {
       page: 1,
       pageSize: 20,
     });
+    if (!stillCurrent()) return;
     crSearchOnlineTotal = res.total;
     crSearchOnlineResults = res.items;
   } catch (err) {
-    console.error('Ошибка поиска в реестре Минздрава:', err);
+    if (!stillCurrent()) return;
     crSearchOnlineError = err.message || 'Не удалось связаться с реестром Минздрава';
   } finally {
-    crSearchOnlineLoading = false;
-    performSearch();
+    if (stillCurrent()) {
+      crSearchOnlineLoading = false;
+      performSearch();
+    }
   }
 }
 
@@ -849,9 +871,10 @@ function renderOnlineBlockHtml(query) {
   } else if (crSearchOnlineError) {
     bodyHtml = `
       <div class="cr-state-box">
-        <div class="cr-state-title">Ошибка связи с сервером Минздрава</div>
+        <div class="cr-state-title">Реестр временно недоступен</div>
         <div class="cr-state-desc">${escapeHtml(crSearchOnlineError)}</div>
         <button type="button" class="cr-retry-btn" id="crOnlineRetryBtn">Повторить попытку</button>
+        <a class="cr-portal-link" href="https://cr.minzdrav.gov.ru/" target="_blank" rel="noopener noreferrer">Открыть рубрикатор ↗</a>
       </div>
     `;
   } else if (!crSearchOnlineResults.length) {
@@ -872,7 +895,7 @@ function renderOnlineBlockHtml(query) {
              <span>В ридере ✓</span>
            </button>`
         : `<button type="button" class="cr-card-btn cr-card-btn-download ${isDownloading ? 'loading' : ''}" data-download-cr="${item.codeVersion}" data-cr-title="${escapeHtml(item.title)}" data-cr-year="${item.year}" title="Скачать PDF Минздрава и открыть в ридере">
-             ${isDownloading ? '<span class="cr-spinner" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Загрузка…' : '<svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v7.586l2.293-2.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 11.586V4a1 1 0 011-1z" clip-rule="evenodd"/><path d="M4 17a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1z"/></svg> <span>В ридер ⬇</span>'}
+             ${isDownloading ? '<span class="cr-spinner" style="width:12px;height:12px;border-width:2px;margin-right:4px;"></span> Загрузка…' : '<svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v7.586l2.293-2.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 11.586V4a1 1 0 011-1z" clip-rule="evenodd"/><path d="M4 17a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1z"/></svg> <span>В ридер</span>'}
            </button>`;
 
       const portalBtn = `<a href="${sanitizeHref(item.webUrl)}" target="_blank" rel="noopener noreferrer" class="cr-card-btn cr-card-btn-link" title="Открыть на официальном портале Минздрава">Портал ↗</a>`;
@@ -883,7 +906,7 @@ function renderOnlineBlockHtml(query) {
         <article class="card-tile" style="animation-delay: ${Math.min(index * 20, 160)}ms">
           <div>
             <div class="card-meta-bar">
-              <span class="card-source-tag">КР № ${escapeHtml(item.codeVersion)} · ${item.year} г.</span>
+              <span class="card-source-tag">КР № ${escapeHtml(item.codeVersion)}${item.year ? ' · ' + item.year + ' г.' : ''}</span>
               <span class="card-page-meta">${escapeHtml(item.ageCategory)}</span>
             </div>
             <h2 class="card-title">${escapeHtml(item.title)}</h2>
@@ -909,12 +932,12 @@ function renderOnlineBlockHtml(query) {
     : `${crSearchOnlineTotal} ${pluralForm(crSearchOnlineTotal, ['рекомендация', 'рекомендации', 'рекомендаций'])}`;
 
   return `
-    <div class="cr-online-block" id="crOnlineBlock">
+    <div class="cr-online-block" id="crOnlineBlock" aria-live="polite">
       <div class="cr-online-head">
         <div class="cr-online-title-wrap">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="color: var(--accent);"><path d="M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-3z"/></svg>
-          <h3 class="cr-online-title">Реестр КР Минздрава РФ: «${escapeHtml(query)}»</h3>
-          <span class="cr-online-count">(${countLabel})</span>
+          <h3 class="cr-online-title">КР Минздрава · «${escapeHtml(query)}»</h3>
+          ${crSearchOnlineError || crSearchOnlineLoading ? '' : `<span class="cr-online-count">${countLabel}</span>`}
         </div>
         <button type="button" class="cr-online-close-btn" id="crOnlineCloseBtn" aria-label="Скрыть" title="Скрыть результаты Минздрава">✕</button>
       </div>
@@ -929,7 +952,7 @@ function renderResults(results, showBack = false, calcResults = []) {
 
   if (!query) {
     if (activeBookFilter === 'cr-rf') {
-      navTitle.textContent = 'Клинрекомендации РФ';
+      navTitle.textContent = 'Поиск по КР';
     } else if (activeBookFilter === 'emergency') {
       navTitle.textContent = 'Неотложные протоколы';
     } else if (activeBookFilter && activeBookFilter !== 'all') {
@@ -939,7 +962,7 @@ function renderResults(results, showBack = false, calcResults = []) {
       navTitle.textContent = 'Источники';
     }
   } else {
-    navTitle.textContent = 'Результаты поиска';
+    navTitle.textContent = activeBookFilter === 'cr-rf' ? 'Поиск по КР' : 'Результаты поиска';
   }
 
   const back = getBackState();
@@ -951,14 +974,14 @@ function renderResults(results, showBack = false, calcResults = []) {
     : '';
 
   const isCrRf = activeBookFilter === 'cr-rf';
-  const crBannerHtml = isCrRf ? `
+  const crBannerHtml = isCrRf && !query ? `
     <div class="cr-official-banner">
       <div class="cr-banner-badge">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-3zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-2.33v8.02z"/></svg>
         <span>Минздрав России · Рубрикатор КР</span>
       </div>
       <h3 class="cr-banner-title">Клинические рекомендации РФ</h3>
-      <p class="cr-banner-desc">Официальный государственный реестр утвержденных клинических рекомендаций. Читайте структурированное резюме офлайн или переходите в официальный рубрикатор Минздрава.</p>
+      <p class="cr-banner-desc">Введите название или часть названия в строке поиска. Сохранённые документы доступны без сети. Для поиска в реестре нажмите Enter или кнопку поиска Минздрава.</p>
       <div class="cr-banner-actions">
         <a href="https://cr.minzdrav.gov.ru/" target="_blank" rel="noopener noreferrer" class="cr-btn-portal">
           <span>Рубрикатор Минздрава</span>
@@ -1042,7 +1065,16 @@ function renderResults(results, showBack = false, calcResults = []) {
     const isMyMaterials = activeBookFilter === 'my-materials';
 
     let emptyContent = '';
-    if (isMyMaterials) {
+    if (isCrRf) {
+      itemCount.textContent = '';
+      if (query) {
+        emptyContent = crSearchOnlineActive ? renderOnlineBlockHtml(query) : `
+          <div class="cr-state-box cr-start">
+            <div class="cr-state-title">В сохранённых КР совпадений нет</div>
+            <button type="button" class="btn-primary-action" id="crSearchOnlineTrigger">Искать в реестре Минздрава</button>
+          </div>`;
+      }
+    } else if (isMyMaterials) {
       emptyContent = `
         <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; color: var(--text-muted);">
           <p style="font-size: 0.95rem; font-weight: 500;">В разделе «Мои материалы» пока нет файлов</p>
@@ -1058,10 +1090,10 @@ function renderResults(results, showBack = false, calcResults = []) {
         ${!crSearchOnlineActive ? `
           <div style="grid-column: 1/-1; text-align: center; padding: 48px 20px; color: var(--text-muted);">
             <p style="font-size: 1rem; font-weight: 600; color: var(--text-primary);">Ничего не найдено в локальном справочнике</p>
-            <p style="font-size: 0.85rem; margin-top: 6px; max-width: 440px; margin-inline: auto;">Попробуйте найти клиническую рекомендацию по запросу «${escapeHtml(query)}» в официальном реестре Минздрава РФ (780+ документов).</p>
+            <p style="font-size: 0.85rem; margin-top: 6px; max-width: 440px; margin-inline: auto;">Попробуйте найти клиническую рекомендацию по запросу «${escapeHtml(query)}» в официальном реестре Минздрава РФ.</p>
             <button type="button" class="btn-primary-action" id="crSearchOnlineTrigger" style="margin-top: 16px; display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-3z"/></svg>
-              <span>Искать «${escapeHtml(query)}» в базе Минздрава (780+)</span>
+              <span>Искать «${escapeHtml(query)}» в базе Минздрава</span>
             </button>
           </div>
         ` : ''}
@@ -1098,7 +1130,7 @@ function renderResults(results, showBack = false, calcResults = []) {
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <span>Искать «${escapeHtml(query)}» в реестре КР Минздрава РФ</span>
         </span>
-        <span class="cr-addon-badge">780+ КР</span>
+        <span class="cr-addon-badge">КР</span>
       </button>
     </div>
   ` : '';
@@ -1226,6 +1258,14 @@ function openArticleModal(article, targetPage = null) {
 }
 
 // Search input handling
+searchInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && activeBookFilter === 'cr-rf' && searchInput.value.trim()) {
+    e.preventDefault();
+    searchInput.blur();
+    if (!crSearchOnlineActive || !crSearchOnlineLoading) loadOnlineCrForSearch(searchInput.value);
+  }
+});
+
 searchInput.addEventListener('input', (e) => {
   const query = e.target.value;
   if (!query.trim()) {
@@ -1555,8 +1595,9 @@ function renderHomeWidgets() {
     const kind = w?.sub || 'Быстро';
     const title = w?.label || '+ Добавить';
     const prev = getWidgetPreviewData(w);
+    const pending = !catalogData.length && (w?.kind === 'article' || w?.kind === 'book');
     return `
-      <button type="button" class="home-widget-btn ${homeWidgetsEditing ? 'is-editing' : ''}" data-widget-slot="${idx}">
+      <button type="button" class="home-widget-btn ${homeWidgetsEditing ? 'is-editing' : ''}" data-widget-slot="${idx}" ${pending && !homeWidgetsEditing ? 'disabled' : ''}>
         <span class="home-widget-content">
           <span class="home-widget-kind">${escapeHtml(kind)}</span>
           <span class="home-widget-title">${escapeHtml(title)}</span>
@@ -1731,7 +1772,7 @@ function animateLogoMorph(fromEl, toEl) {
         { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
         { transform: 'translate3d(0, 0, 0) scale(1)' }
       ],
-      { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      { duration: 290, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
     );
   });
 }
@@ -1764,7 +1805,7 @@ function navigateToTab(tab, options = {}) {
     calcView.style.display = 'none';
     bookmarksView.style.display = 'none';
     renderHomeWidgets();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
     return;
   }
 
@@ -1917,6 +1958,7 @@ async function renderBookmarks() {
     bookmarksList.querySelectorAll('[data-delete-bm-note]').forEach(btn => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
+        if (!window.confirm('Удалить эту заметку?')) return;
         await deleteNote(btn.getAttribute('data-delete-bm-note'));
         renderBookmarks();
       });
@@ -2367,6 +2409,7 @@ function initCustomMaterialsModule() {
     if (titleInput) titleInput.value = displayTitle;
     if (dropZone) dropZone.style.display = 'none';
     if (uploadForm) uploadForm.style.display = 'block';
+    uploadSheet?.querySelector('.reader-sheet-card')?.scrollTo(0, 0);
 
     if (format === 'fb2' && sectionSelect && sectionSelect.value === 'my-materials') {
       sectionSelect.value = 'books';
@@ -2379,7 +2422,7 @@ function initCustomMaterialsModule() {
 
   chooseFileBtn?.addEventListener('click', () => fileInput?.click());
   dropZone?.addEventListener('click', (e) => {
-    if (e.target !== chooseFileBtn) fileInput?.click();
+    if (e.target !== chooseFileBtn && e.target !== fileInput) fileInput?.click();
   });
 
   fileInput?.addEventListener('change', (e) => {
@@ -2499,4 +2542,5 @@ if (typeof window !== 'undefined') {
   }
 }
 
-init();
+let catalogCacheReady;
+const appReady = init();

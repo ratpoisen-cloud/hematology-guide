@@ -15,8 +15,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/flat-apple-touch-icon.png">
 
   <link rel="stylesheet" href="./css/style.css?v=95">
-  <link rel="stylesheet" href="./css/ui.css?v=107">
-  <link rel="stylesheet" href="./css/desktop.css?v=95">
+  <link rel="stylesheet" href="./css/ui.css?v=114">
+  <link rel="stylesheet" href="./css/desktop.css?v=114">
   <script>
     try {
       if (localStorage.getItem('gem_app_theme') === 'dark') {
@@ -127,7 +127,7 @@
             type="search" 
             id="searchInput" 
             class="search-input" 
-            placeholder="Поиск по диагнозам, генам, схемам..."
+            placeholder="Диагноз, ген или схема"
             aria-label="Поиск по диагнозам, генам, мутациям и схемам лечения"
             autocomplete="off"
             spellcheck="false"
@@ -712,7 +712,7 @@
             <button type="button" class="note-color-pill" data-color="emerald" style="--dot:#059669">Заметка</button>
           </div>
           <div class="reader-note-input-row">
-            <textarea id="readerNoteInput" rows="2" placeholder="Комментарий к странице или схеме..."></textarea>
+            <textarea id="readerNoteInput" aria-label="Текст заметки" rows="2" placeholder="Текст заметки"></textarea>
             <button type="submit" class="reader-note-save-btn">Сохранить</button>
           </div>
         </form>
@@ -743,10 +743,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="44" height="44" style="color: var(--accent);">
           <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
         </svg>
-        <p class="upload-zone-text">Перетащите файл сюда или нажмите кнопку ниже</p>
-        <input type="file" id="customFileInput" accept=".pdf,.fb2,.md,.txt,application/pdf,text/xml,application/x-fictionbook+xml,text/markdown,text/plain" style="display: none;">
-        <button type="button" class="btn-secondary" id="customChooseFileBtn">Выбрать файл на устройстве</button>
-        <span class="upload-zone-hint">Поддерживаются PDF, FB2, Markdown (.md) и TXT. Файлы сохраняются в защищенном локальном хранилище и доступны без интернета.</span>
+        <p class="upload-zone-text">Добавить документ</p>
+        <input type="file" id="customFileInput" accept=".pdf,.fb2,.md,.markdown,.txt,application/pdf,text/xml,application/x-fictionbook+xml,text/markdown,text/plain" style="display: none;">
+        <button type="button" class="btn-secondary" id="customChooseFileBtn">Выбрать файл</button>
+        <span class="upload-zone-hint">PDF, FB2, Markdown или TXT. Материалы сохраняются в этом браузере.</span>
       </div>
 
       <form id="customUploadForm" style="display: none; margin-top: 16px;">
@@ -757,7 +757,7 @@
         <div class="field-item" style="margin-top: 10px;">
           <label class="field-label" for="customSectionSelect">Раздел в источниках</label>
           <select id="customSectionSelect" class="text-input">
-            <option value="my-materials" selected>Мои материалы (персональный раздел)</option>
+            <option value="my-materials" selected>Мои материалы</option>
             <option value="books">Учебники</option>
             <option value="emergency">Неотложные протоколы</option>
             <option value="cr-rf">Клинические рекомендации РФ</option>
@@ -773,7 +773,7 @@
             <option value="Памятка / Инструкция">Памятка / Инструкция</option>
           </select>
         </div>
-        <div id="customUploadStatus" style="font-size: 13px; color: var(--text-muted); margin-top: 8px;"></div>
+        <div id="customUploadStatus" role="status" style="font-size: 13px; color: var(--text-muted); margin-top: 8px;"></div>
         <div style="display: flex; gap: 8px; margin-top: 12px;">
           <button type="submit" class="btn-primary-action" id="customSubmitUploadBtn" style="flex: 1;">Добавить в справочник</button>
           <button type="button" class="btn-secondary" id="customCancelUploadBtn">Отмена</button>
@@ -792,7 +792,7 @@
   <!-- Toast Notification -->
   <div class="toast-popup" id="toastPopup" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=107"></script>
+  <script type="module" src="./js/app.js?v=114"></script>
   <script type="module" src="./js/ui.js?v=95"></script>
 </body>
 </html>

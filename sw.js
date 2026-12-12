@@ -1,16 +1,16 @@
-const CACHE_NAME = 'gem-ref-v111';
+const CACHE_NAME = 'gem-ref-v114';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './manifest-dark.json',
   './css/style.css',
-  './css/ui.css?v=107',
-  './images/cells/erythrocytes.jpg',
-  './images/cells/leukocyte.jpg',
-  './images/cells/platelets.jpg',
-  './images/cells/dna.jpg',
-  './css/desktop.css',
+  './css/ui.css?v=114',
+  './assets/cells/erythrocytes.webp',
+  './assets/cells/leukocyte.webp',
+  './assets/cells/platelets.webp',
+  './assets/cells/dna.webp',
+  './css/desktop.css?v=114',
   './js/app.js',
   './js/ui.js',
   './js/search-engine.js',
@@ -21,7 +21,6 @@ const ASSETS_TO_CACHE = [
   './js/minzdrav-api.js',
   './js/vendor/pdf.min.mjs',
   './js/vendor/pdf.worker.min.mjs',
-  './data/catalog.json',
   './icons/flat-logo.png',
   './icons/flat-favicon-32.png',
   './icons/flat-apple-touch-icon.png',
@@ -35,8 +34,11 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      // The page seeds the catalog on first load. Updates fetch a fresh copy.
+      const catalog = './data/catalog.json';
+      const seeded = await cache.match(catalog);
+      await cache.addAll(seeded ? ASSETS_TO_CACHE : [...ASSETS_TO_CACHE, catalog]);
     })
   );
 });
