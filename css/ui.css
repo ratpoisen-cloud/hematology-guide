@@ -123,7 +123,7 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
 .home-top-bar { align-items: flex-start; }
 .home-hero { align-items: flex-start; text-align: left; padding: 0 2px; }
 .home-logo-wrap { margin-bottom: 0; flex: none; }
-.home-logo { width: 80px; height: 80px; filter: drop-shadow(0 8px 18px rgba(255,51,85,.3)) !important; }
+.home-logo { width: 80px; height: 80px; filter: none !important; }
 .brand-logo { width: 38px; height: 38px; will-change: transform; transform-origin: center center; }
 .home-view.home-animate .home-logo-wrap { animation: homeLogoReveal .55s var(--spring) backwards; }
 .home-title { font-size: clamp(1.8rem, 8vw, 2.4rem); letter-spacing: -.045em; line-height: 1.05; max-width: 11ch; }
@@ -135,7 +135,12 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
 .home-widget-btn { --tone: var(--violet); border-radius: 20px; min-height: 76px; padding: 13px 12px; overflow: hidden; justify-content: space-between; }
 .home-widget-btn:nth-child(2) { --tone: var(--cyan); }
 .home-widget-btn:nth-child(3) { --tone: var(--signal); }
-.home-widget-btn { background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 14%, var(--bg-card)), var(--bg-card) 72%); }
+.home-widget-btn { background: linear-gradient(65deg, var(--bg-card) 38%, color-mix(in srgb, var(--tone) 12%, var(--bg-card)) 64%, transparent 105%),
+  url("../images/cells/dna.jpg") right center / cover no-repeat;
+}
+[data-theme="dark"] .home-widget-btn {
+  background-color: #535c82;
+  background-blend-mode: normal, multiply; }
 .home-widget-content { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .home-widget-preview, .home-widget-thumb, .home-widget-arrow { display: none; }
 .home-widget-kind { text-transform: none; letter-spacing: 0; font-size: .7rem; font-weight: 500; margin-top: 0; }
@@ -149,28 +154,28 @@ html.is-typing .source-tile, html.is-typing .card-tile { animation: none; }
   flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 164px; }
 .home-section-tile[data-home-nav="sources"] {
   grid-column: 1 / -1; min-height: 172px; color: #fff; border-color: rgba(255,255,255,.08);
-  background: radial-gradient(120% 140% at 100% 0%, #4a1535 0%, #1b1430 42%, #10121c 75%);
+  background: #10121c url("../images/cells/erythrocytes.jpg") right center / cover no-repeat;
 }
-/* эритроциты: двояковогнутые диски */
-.home-section-tile[data-home-nav="sources"]::before,
-.home-section-tile[data-home-nav="sources"]::after {
-  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, #7d1532 0 18%, #c9214a 38%, #ff4d6d 56%, #d81e48 68%, transparent 70.5%);
-  transition: transform .6s var(--spring);
-}
-.home-section-tile[data-home-nav="sources"]::before { width: 150px; height: 150px; right: -22px; top: -34px; }
-.home-section-tile[data-home-nav="sources"]::after { width: 70px; height: 70px; right: 112px; top: 18px; opacity: .55; }
-.home-section-tile[data-home-nav="sources"]:active::before { transform: translate(-8px, 8px) scale(1.08); }
 .home-section-tile[data-home-nav="sources"] .source-tile-icon { background: rgba(255,255,255,.12); color: #fff; }
 .home-section-tile[data-home-nav="sources"] .source-tile-count { color: #c5c3d6; }
 .home-section-tile[data-home-nav="sources"] .source-tile-title { font-size: 1.4rem; }
 .home-section-tile[data-home-nav="calc"] {
   --tone: var(--violet);
-  background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--violet) 12%, var(--bg-card)), var(--bg-card) 70%);
+  background: linear-gradient(12deg, var(--bg-card) 24%, color-mix(in srgb, var(--bg-card) 88%, transparent) 38%, transparent 65%),
+    url("../images/cells/leukocyte.jpg") right center / cover no-repeat;
+}
+[data-theme="dark"] .home-section-tile[data-home-nav="calc"] {
+  background-blend-mode: normal, multiply;
+  background-color: #9173b5;
 }
 .home-section-tile[data-home-nav="bookmarks"] {
   --tone: var(--amber);
-  background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--amber) 13%, var(--bg-card)), var(--bg-card) 70%);
+  background: linear-gradient(12deg, var(--bg-card) 24%, color-mix(in srgb, var(--bg-card) 88%, transparent) 38%, transparent 65%),
+    url("../images/cells/platelets.jpg") right center / cover no-repeat;
+}
+[data-theme="dark"] .home-section-tile[data-home-nav="bookmarks"] {
+  background-color: #ba855a;
+  background-blend-mode: normal, multiply;
 }
 .home-section-tile .source-tile-body { flex: none; position: relative; width: 100%; }
 .home-section-tile .source-tile-icon { position: relative; }

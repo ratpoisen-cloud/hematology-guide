@@ -1,11 +1,15 @@
-const CACHE_NAME = 'gem-ref-v95';
+const CACHE_NAME = 'gem-ref-v111';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './manifest-dark.json',
   './css/style.css',
-  './css/ui.css',
+  './css/ui.css?v=107',
+  './images/cells/erythrocytes.jpg',
+  './images/cells/leukocyte.jpg',
+  './images/cells/platelets.jpg',
+  './images/cells/dna.jpg',
   './css/desktop.css',
   './js/app.js',
   './js/ui.js',
@@ -18,16 +22,14 @@ const ASSETS_TO_CACHE = [
   './js/vendor/pdf.min.mjs',
   './js/vendor/pdf.worker.min.mjs',
   './data/catalog.json',
-  './icons/icon.svg',
-  './icons/icon-dark.svg',
-  './icons/icon-light.svg',
-  './icons/favicon-32.png',
-  './icons/apple-touch-icon.png',
-  './icons/apple-touch-icon-dark.png',
-  './icons/icon-192.png',
-  './icons/icon-192-dark.png',
-  './icons/icon-512.png',
-  './icons/icon-512-dark.png'
+  './icons/flat-logo.png',
+  './icons/flat-favicon-32.png',
+  './icons/flat-apple-touch-icon.png',
+  './icons/flat-apple-touch-icon-dark.png',
+  './icons/flat-icon-192.png',
+  './icons/flat-icon-192-dark.png',
+  './icons/flat-icon-512.png',
+  './icons/flat-icon-512-dark.png'
 ];
 
 self.addEventListener('install', (event) => {

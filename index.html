@@ -6,28 +6,25 @@
   <title>Гематология</title>
   
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/flat-favicon-32.png">
   <meta name="theme-color" content="#f5f5f7">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Гематология">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/flat-apple-touch-icon.png">
 
   <link rel="stylesheet" href="./css/style.css?v=95">
-  <link rel="stylesheet" href="./css/ui.css?v=95">
+  <link rel="stylesheet" href="./css/ui.css?v=107">
   <link rel="stylesheet" href="./css/desktop.css?v=95">
   <script>
     try {
       if (localStorage.getItem('gem_app_theme') === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
         var ti = document.querySelector('link[rel="apple-touch-icon"]');
-        if (ti) ti.href = './icons/apple-touch-icon-dark.png';
+        if (ti) ti.href = './icons/flat-apple-touch-icon-dark.png';
         var mf = document.querySelector('link[rel="manifest"]');
         if (mf) mf.href = './manifest-dark.json';
-        var fav = document.querySelector('link[type="image/svg+xml"]');
-        if (fav) fav.href = './icons/icon-dark.svg';
       }
     } catch(e) {}
   </script>
@@ -39,7 +36,7 @@
     <main class="home-view" id="homeView">
       <div class="home-top-bar">
         <div class="home-logo-wrap">
-          <img src="./icons/icon.svg" alt="Логотип" class="home-logo" width="80" height="80">
+          <img src="./icons/flat-logo.png" alt="Логотип" class="home-logo" width="80" height="80">
         </div>
         <div class="home-top-actions">
           <button type="button" class="theme-toggle-btn" id="homeSearchBtn" aria-label="Поиск по справочнику и калькуляторам" title="Поиск">
@@ -110,7 +107,7 @@
       <div class="header-inner">
         <div class="title-row">
           <div class="brand-lockup" id="brandHomeBtn" role="button" tabindex="0" title="На главную">
-            <img src="./icons/icon.svg" alt="" class="brand-logo" width="38" height="38">
+            <img src="./icons/flat-logo.png" alt="" class="brand-logo" width="38" height="38">
           </div>
           <h1 class="nav-title">Источники</h1>
           <div class="header-right">
@@ -795,7 +792,7 @@
   <!-- Toast Notification -->
   <div class="toast-popup" id="toastPopup" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=95"></script>
+  <script type="module" src="./js/app.js?v=107"></script>
   <script type="module" src="./js/ui.js?v=95"></script>
 </body>
 </html>

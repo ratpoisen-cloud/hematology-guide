@@ -103,11 +103,7 @@ function applyAppTheme(theme) {
   // Динамическая адаптация иконок приложения (PWA / экран «Домой» / вкладка)
   const touchIconLink = document.querySelector('link[rel="apple-touch-icon"]');
   if (touchIconLink) {
-    touchIconLink.href = isDark ? './icons/apple-touch-icon-dark.png' : './icons/apple-touch-icon.png';
-  }
-  const svgFavicon = document.querySelector('link[type="image/svg+xml"]');
-  if (svgFavicon) {
-    svgFavicon.href = isDark ? './icons/icon-dark.svg' : './icons/icon.svg';
+    touchIconLink.href = isDark ? './icons/flat-apple-touch-icon-dark.png' : './icons/flat-apple-touch-icon.png';
   }
   const manifestLink = document.querySelector('link[rel="manifest"]');
   if (manifestLink) {
