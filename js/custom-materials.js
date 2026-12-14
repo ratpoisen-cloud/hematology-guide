@@ -178,9 +178,14 @@ export async function inspectCustomFile(file) {
 }
 
 // Добавление пользовательского документа в IndexedDB
-export async function importCustomDocument({ file, title, category, section, cachedInfo }) {
+export async function importCustomDocument({ file, title, category, section, cachedInfo, onProgress }) {
   if (!file) throw new Error('Файл не выбран');
+  const notify = (payload) => {
+    if (typeof onProgress === 'function') onProgress(payload);
+  };
+  notify({ percent: 8, stage: 'Чтение файла…' });
   const info = cachedInfo || await inspectCustomFile(file);
+  notify({ percent: 40, stage: 'Определение формата и страниц…' });
   const cleanTitle = (title || info.title || file.name.replace(/\.[^/.]+$/, '')).trim();
 
   const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -198,7 +203,9 @@ export async function importCustomDocument({ file, title, category, section, cac
     addedAt: Date.now(),
   };
 
+  notify({ percent: 65, stage: 'Подготовка материала…' });
   await saveCustomMaterial(record);
+  notify({ percent: 92, stage: 'Сохранение в локальную базу…' });
   return record;
 }
 

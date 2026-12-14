@@ -2458,6 +2458,43 @@ function initCustomMaterialsModule() {
     if (statusEl) statusEl.textContent = '';
   });
 
+  function showBgProgress(bookTitle) {
+    let el = document.getElementById('bgPdfProgressToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'bgPdfProgressToast';
+      el.className = 'bg-upload-toast';
+      el.innerHTML = `
+        <div class="bg-upload-toast-head">
+          <span class="bg-upload-toast-title"></span>
+          <span class="bg-upload-toast-pct">0%</span>
+        </div>
+        <div class="bg-upload-toast-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="bg-upload-toast-fill"></div>
+        </div>
+        <div class="bg-upload-toast-meta" aria-live="polite">Подготовка…</div>
+      `;
+      document.body.appendChild(el);
+    }
+    el.querySelector('.bg-upload-toast-title').textContent = bookTitle;
+    el.classList.add('visible');
+    let lastPct = 0;
+    return {
+      update(p) {
+        const pct = p?.percent != null ? Math.max(0, Math.min(100, Number(p.percent) || 0)) : lastPct;
+        lastPct = pct;
+        el.querySelector('.bg-upload-toast-pct').textContent = `${pct}%`;
+        el.querySelector('.bg-upload-toast-bar').setAttribute('aria-valuenow', String(pct));
+        el.querySelector('.bg-upload-toast-fill').style.width = `${pct}%`;
+        el.querySelector('.bg-upload-toast-meta').textContent = p?.stage || 'Обработка…';
+      },
+      close(delayMs = 250) {
+        el.classList.remove('visible');
+        setTimeout(() => { if (!el.classList.contains('visible')) el.remove(); }, delayMs);
+      },
+    };
+  }
+
   uploadForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!pendingUploadFile) return;
@@ -2467,6 +2504,11 @@ function initCustomMaterialsModule() {
     }
     if (statusEl) statusEl.textContent = 'Сохранение документа в защищенное хранилище…';
 
+    const progressTitle = (pendingFileInfo?.title || pendingUploadFile.name.replace(/\.[^/.]+$/, '').replace(/_/g, ' ')).trim();
+    const bgWidget = showBgProgress(progressTitle);
+    bgWidget.update({ percent: 5, stage: 'Подготовка загрузки…' });
+    let uploadSucceeded = false;
+
     try {
       const rec = await importCustomDocument({
         file: pendingUploadFile,
@@ -2474,6 +2516,7 @@ function initCustomMaterialsModule() {
         category: categorySelect?.value,
         section: sectionSelect?.value || 'my-materials',
         cachedInfo: pendingFileInfo,
+        onProgress: (p) => bgWidget.update(p),
       });
 
       const catalogItem = customMaterialToCatalogItem(rec);
@@ -2493,6 +2536,8 @@ function initCustomMaterialsModule() {
       }
       await renderCustomMaterialsList();
 
+      bgWidget.update({ percent: 100, stage: 'Готово' });
+      uploadSucceeded = true;
       showToast(`✓ Документ «${rec.title}» добавлен!`);
 
       // Reset
@@ -2503,8 +2548,10 @@ function initCustomMaterialsModule() {
       if (dropZone) dropZone.style.display = 'flex';
       if (statusEl) statusEl.textContent = '';
     } catch (err) {
+      bgWidget.update({ stage: 'Ошибка загрузки' });
       if (statusEl) statusEl.textContent = 'Ошибка: ' + err.message;
     } finally {
+      bgWidget.close(uploadSucceeded ? 1200 : 2500);
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Добавить в справочник';
