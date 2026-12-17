@@ -2486,7 +2486,11 @@ function initCustomMaterialsModule() {
         el.querySelector('.bg-upload-toast-pct').textContent = `${pct}%`;
         el.querySelector('.bg-upload-toast-bar').setAttribute('aria-valuenow', String(pct));
         el.querySelector('.bg-upload-toast-fill').style.width = `${pct}%`;
-        el.querySelector('.bg-upload-toast-meta').textContent = p?.stage || 'Обработка…';
+        const parts = [p?.stage || 'Обработка…'];
+        if (p?.queuePosition > 0) parts.push(`очередь: ${p.queuePosition}`);
+        if (p?.totalPages > 0 && p?.currentPage > 0) parts.push(`стр. ${p.currentPage}/${p.totalPages}`);
+        if (p?.etaSec != null && p.etaSec > 0) parts.push(`~${p.etaSec} сек`);
+        el.querySelector('.bg-upload-toast-meta').textContent = parts.join(' · ');
       },
       close(delayMs = 250) {
         el.classList.remove('visible');
