@@ -1,23 +1,23 @@
-const CACHE_NAME = 'gem-ref-v116';
+const CACHE_NAME = 'gem-ref-v131';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './manifest-dark.json',
-  './css/style.css',
-  './css/ui.css?v=114',
+  './css/style.css?v=129',
+  './css/ui.css?v=129',
   './assets/cells/erythrocytes.webp',
   './assets/cells/leukocyte.webp',
   './assets/cells/platelets.webp',
   './assets/cells/dna.webp',
   './css/desktop.css?v=114',
-  './js/app.js',
-  './js/ui.js',
+  './js/app.js?v=131',
+  './js/ui.js?v=121',
   './js/search-engine.js',
   './js/storage.js',
   './js/offline-books.js',
-  './js/reader.js',
-  './js/custom-materials.js',
+  './js/reader.js?v=127',
+  './js/custom-materials.js?v=131',
   './js/minzdrav-api.js',
   './js/vendor/pdf.min.mjs',
   './js/vendor/pdf.worker.min.mjs',
@@ -60,6 +60,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+
   const isAppShellCode = url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.html') || url.pathname === '/';
 
   if (isAppShellCode) {

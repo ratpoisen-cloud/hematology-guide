@@ -60,7 +60,7 @@ button, a, [role="button"], .checkbox-item { touch-action: manipulation; }
 }
 .search-input::-webkit-search-cancel-button { display: none; }
 .search-container:focus-within .search-icon { color: var(--violet); }
-.theme-toggle-btn { width: 40px; height: 40px; border-radius: 14px; border-color: transparent; }
+.theme-toggle-btn, .upload-indicator { width: 40px; height: 40px; border-radius: 14px; border-color: transparent; }
 .theme-toggle-btn svg { width: 19px; height: 19px; }
 .theme-toggle-btn:active svg { transform: rotate(-30deg) scale(.85); }
 .theme-toggle-btn svg { transition: transform .35s var(--spring); }
@@ -290,17 +290,23 @@ select.ui-native { position: absolute !important; width: 1px !important; height:
   border-radius: 22px; padding: 18px 20px; background: var(--ink-panel); }
 .metric-display-row::before { content: ""; position: absolute; z-index: -1; width: 280px; height: 280px; right: -110px; top: -160px;
   border-radius: 50%; background: radial-gradient(circle, var(--glow), transparent 68%); opacity: .55; }
+.metric-display-row[data-gfr-tone="green"],
 .metric-display-row:has(span[style*="#059669"]) { --glow: #10c98a; --risk: #55e6ae; }
+.metric-display-row[data-gfr-tone="amber"],
 .metric-display-row:has(span[style*="#d97706"]) { --glow: #ffa21a; --risk: #ffc15c; }
+.metric-display-row[data-gfr-tone="orange"],
 .metric-display-row:has(span[style*="#ea580c"]) { --glow: #ff7020; --risk: #ff9a5c; }
+.metric-display-row[data-gfr-tone="red"],
 .metric-display-row:has(span[style*="#e11d48"]),
 .metric-display-row:has(span[style*="#dc2626"]),
 .metric-display-row:has(span[style*="#991b1b"]) { --glow: #ff2d55; --risk: #ff7a90; }
+.metric-display-row[data-gfr-tone],
 .metric-display-row:has(span[style]) { box-shadow: inset 4px 0 0 var(--glow); }
 .metric-display-row .metric-number { color: #fff; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .metric-display-row .metric-caption, .metric-display-row .metric-unit,
 .calc-grid.calc-single .metric-caption { color: #a4a8bb; text-transform: none; letter-spacing: 0; }
 .metric-display-row .status-callout { color: #c9ccda; }
+.metric-display-row[data-gfr-tone] [data-gfr-category],
 .metric-display-row .status-callout span[style] { color: var(--risk) !important; }
 .calc-grid.calc-single .metric-number { font-size: 2.8rem; transform-origin: right center; }
 .calc-source-btn { height: 52px; border-radius: 16px; border-color: transparent; }

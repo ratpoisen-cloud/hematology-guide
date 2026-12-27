@@ -4,18 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Гематология</title>
+  <meta name="description" content="Автономный клинический справочник, алгоритмы, протоколы и калькуляторы для врача-гематолога и ординатора">
   
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/flat-favicon-32.png">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1014" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Гематология">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/flat-apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" media="(prefers-color-scheme: dark)" href="./icons/flat-apple-touch-icon-dark.png">
 
-  <link rel="stylesheet" href="./css/style.css?v=116">
-  <link rel="stylesheet" href="./css/ui.css?v=114">
+  <link rel="stylesheet" href="./css/style.css?v=129">
+  <link rel="stylesheet" href="./css/ui.css?v=129">
   <link rel="stylesheet" href="./css/desktop.css?v=114">
   <script>
     try {
@@ -81,7 +84,7 @@
             </span>
             <span class="source-tile-body">
               <span class="source-tile-title">Калькуляторы</span>
-              <span class="source-tile-count">8 клинических шкал и формул</span>
+              <span class="source-tile-count">12 клинических шкал и формул</span>
             </span>
             <span class="source-tile-arrow" aria-hidden="true">→</span>
           </button>
@@ -245,7 +248,7 @@
         </div>
 
         <!-- ANC Calculator Card -->
-        <div class="panel-card" data-calc-group="labs">
+        <div class="panel-card" data-calc-group="standalone">
           <div class="panel-header">
             <span class="panel-label">Шкала CTCAE v5.0</span>
             <h2 class="panel-title">Абсолютное число нейтрофилов (АЧН)</h2>
@@ -277,7 +280,7 @@
         </div>
 
         <!-- CrCl Calculator Card (Cockcroft-Gault) -->
-        <div class="panel-card" data-calc-group="labs">
+        <div class="panel-card" data-calc-group="gfr">
           <div class="panel-header">
             <span class="panel-label">Формула Cockcroft-Gault</span>
             <h2 class="panel-title">Клиренс креатинина (CrCl)</h2>
@@ -315,6 +318,7 @@
             <div id="crclAdvice" class="status-callout">Введите возраст, вес и уровень креатинина</div>
           </div>
         </div>
+
 
         <!-- 4T Score Calculator Card (HIT / ГИТ) -->
         <div class="panel-card" data-calc-group="risk" style="grid-column: 1 / -1;">
@@ -577,6 +581,136 @@
             <div id="impedeRisk" class="status-callout">≤ 3 баллов: Низкий риск ВТЭО (&lt;5%). Рекомендован Аспирин (81–325 мг/сут) при терапии IMiD.</div>
           </div>
         </div>
+        <div class="panel-card" data-calc-group="gfr" data-gfr-formula="ckd-epi">
+          <div class="panel-header">
+            <span class="panel-label">Формула 2021 по креатинину</span>
+            <h2 class="panel-title">СКФ CKD-EPI</h2>
+          </div>
+          <div class="field-item">
+            <label class="field-label" for="ckd-epiSex">Пол для расчёта</label>
+            <select id="ckd-epiSex" class="text-input" data-gfr-sex>
+              <option value="">Выберите пол</option>
+              <option value="male">Мужской</option>
+              <option value="female">Женский</option>
+            </select>
+          </div>
+          <div class="input-grid">
+            <div class="field-item">
+              <label class="field-label" for="ckd-epiAge">Возраст (лет)</label>
+              <input id="ckd-epiAge" class="text-input" type="number" min="18" step="1" inputmode="numeric" data-gfr-age>
+            </div>
+            <div class="field-item">
+              <label class="field-label" for="ckd-epiCreatinine">Креатинин сыворотки</label>
+              <input id="ckd-epiCreatinine" class="text-input" type="number" min="0" step="any" inputmode="decimal" data-gfr-creatinine>
+            </div>
+          </div>
+          <div class="field-item">
+            <label class="field-label" for="ckd-epiUnit">Единицы креатинина</label>
+            <select id="ckd-epiUnit" class="text-input" data-gfr-unit>
+              <option value="umol">мкмоль/л</option>
+              <option value="mgdl">мг/дл</option>
+            </select>
+          </div>
+          <p class="field-label">Для взрослых от 18 лет. <a href="https://www.niddk.nih.gov/research-funding/research-programs/kidney-clinical-research-epidemiology/laboratory/glomerular-filtration-rate-equations/adults" target="_blank" rel="noopener noreferrer">Источник формулы</a></p>
+          <div class="metric-display-row" aria-live="polite" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+            <div class="metric-caption">Расчётная СКФ</div>
+            <div class="metric-number"><output data-gfr-result>—</output> <span class="metric-unit">мл/мин/1,73 м²</span></div>
+            <div class="status-callout" data-gfr-category hidden></div>
+          </div>
+        </div>
+
+        <div class="panel-card" data-calc-group="gfr" data-gfr-formula="mdrd">
+          <div class="panel-header">
+            <span class="panel-label">Стандартизованная формула IDMS без поправки на расу</span>
+            <h2 class="panel-title">СКФ MDRD</h2>
+          </div>
+          <div class="field-item">
+            <label class="field-label" for="mdrdSex">Пол для расчёта</label>
+            <select id="mdrdSex" class="text-input" data-gfr-sex>
+              <option value="">Выберите пол</option>
+              <option value="male">Мужской</option>
+              <option value="female">Женский</option>
+            </select>
+          </div>
+          <div class="input-grid">
+            <div class="field-item">
+              <label class="field-label" for="mdrdAge">Возраст (лет)</label>
+              <input id="mdrdAge" class="text-input" type="number" min="18" step="1" inputmode="numeric" data-gfr-age>
+            </div>
+            <div class="field-item">
+              <label class="field-label" for="mdrdCreatinine">Креатинин сыворотки</label>
+              <input id="mdrdCreatinine" class="text-input" type="number" min="0" step="any" inputmode="decimal" data-gfr-creatinine>
+            </div>
+          </div>
+          <div class="field-item">
+            <label class="field-label" for="mdrdUnit">Единицы креатинина</label>
+            <select id="mdrdUnit" class="text-input" data-gfr-unit>
+              <option value="umol">мкмоль/л</option>
+              <option value="mgdl">мг/дл</option>
+            </select>
+          </div>
+          <p class="field-label">Для взрослых от 18 лет. <a href="https://repository.niddk.nih.gov/publications/2508" target="_blank" rel="noopener noreferrer">Источник формулы</a></p>
+          <div class="metric-display-row" aria-live="polite" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+            <div class="metric-caption">Расчётная СКФ</div>
+            <div class="metric-number"><output data-gfr-result>—</output> <span class="metric-unit">мл/мин/1,73 м²</span></div>
+            <div class="status-callout" data-gfr-category hidden></div>
+          </div>
+        </div>
+
+        <div class="panel-card" data-calc-group="risk" data-performance-scale>
+          <div class="panel-header">
+            <span class="panel-label">Функциональный статус</span>
+            <h2 class="panel-title">Шкала Карновского</h2>
+          </div>
+          <div class="field-item">
+            <label class="field-label" for="karnofskyGrade">Состояние пациента</label>
+            <select id="karnofskyGrade" class="text-input" data-performance-grade>
+              <option value="">Выберите описание</option>
+              <option value="100">100% · Обычная активность, жалоб и признаков болезни нет</option>
+              <option value="90">90% · Обычная активность, незначительные признаки или симптомы болезни</option>
+              <option value="80">80% · Обычная активность возможна с усилием, есть симптомы болезни</option>
+              <option value="70">70% · Самообслуживание сохранено, привычная активность и работа невозможны</option>
+              <option value="60">60% · Иногда требуется помощь, большинство личных потребностей удовлетворяет сам</option>
+              <option value="50">50% · Нуждается в значительной помощи и частом медицинском уходе</option>
+              <option value="40">40% · Выраженное ограничение, необходимы особый уход и помощь</option>
+              <option value="30">30% · Тяжёлое ограничение, показана госпитализация, непосредственной угрозы смерти нет</option>
+              <option value="20">20% · Очень тяжёлое состояние, необходимы госпитализация и активная поддержка</option>
+              <option value="10">10% · Терминальное состояние с быстрым ухудшением</option>
+              <option value="0">0% · Смерть</option>
+            </select>
+          </div>
+          <p class="field-label"><a href="https://ecog-acrin.org/resources/ecog-performance-status/" target="_blank" rel="noopener noreferrer">Критерии шкалы ECOG-ACRIN</a></p>
+          <div class="metric-display-row" aria-live="polite">
+            <div class="metric-caption">Оценка</div>
+            <div class="metric-number"><output data-performance-result>—</output> <span class="metric-unit">%</span></div>
+            <div class="status-callout" data-performance-description hidden></div>
+          </div>
+        </div>
+
+        <div class="panel-card" data-calc-group="risk" data-performance-scale>
+          <div class="panel-header">
+            <span class="panel-label">Функциональный статус</span>
+            <h2 class="panel-title">Шкала ECOG</h2>
+          </div>
+          <div class="field-item">
+            <label class="field-label" for="ecogGrade">Состояние пациента</label>
+            <select id="ecogGrade" class="text-input" data-performance-grade>
+              <option value="">Выберите описание</option>
+              <option value="0">0 · Полностью активен, привычные занятия без ограничений</option>
+              <option value="1">1 · Тяжёлая нагрузка ограничена, возможна лёгкая или сидячая работа</option>
+              <option value="2">2 · Самообслуживание сохранено, работать не может, вне кровати или кресла более половины времени бодрствования</option>
+              <option value="3">3 · Самообслуживание ограничено, в кровати или кресле более половины времени бодрствования</option>
+              <option value="4">4 · Самообслуживание невозможно, постоянно в кровати или кресле</option>
+              <option value="5">5 · Смерть</option>
+            </select>
+          </div>
+          <p class="field-label"><a href="https://ecog-acrin.org/resources/ecog-performance-status/" target="_blank" rel="noopener noreferrer">Критерии шкалы ECOG-ACRIN</a></p>
+          <div class="metric-display-row" aria-live="polite">
+            <div class="metric-caption">Оценка</div>
+            <div class="metric-number"><output data-performance-result>—</output></div>
+            <div class="status-callout" data-performance-description hidden></div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -792,7 +926,7 @@
   <!-- Toast Notification -->
   <div class="toast-popup" id="toastPopup" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=116"></script>
-  <script type="module" src="./js/ui.js?v=95"></script>
+  <script type="module" src="./js/app.js?v=131"></script>
+  <script type="module" src="./js/ui.js?v=121"></script>
 </body>
 </html>

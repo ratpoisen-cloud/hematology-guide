@@ -1,5 +1,5 @@
 import { HematologySearchEngine } from './search-engine.js';
-import { createReader } from './reader.js?v=114';
+import { createReader } from './reader.js?v=127';
 import { getAllNotes, deleteNote, saveCustomMaterial, exportNotesJSON } from './storage.js';
 import {
   downloadBook,
@@ -12,15 +12,16 @@ import {
 } from './offline-books.js';
 import {
   importCustomDocument,
+  recognizeSavedPdf,
   loadCustomCatalogItems,
   deleteCustomMaterial,
   getAllCustomMaterials,
   formatFileSize,
-  customMaterialToCatalogItem,
+  customMaterialToCatalogItems,
   detectFileFormat,
   getFormatBadgeLabel,
   inspectCustomFile,
-} from './custom-materials.js';
+} from './custom-materials.js?v=131';
 import {
   searchMinzdravRegistry,
   fetchMinzdravPdfBlob,
@@ -271,14 +272,21 @@ function searchCalculators(query) {
 // Data Fetch & Engine Init
 async function init() {
   initHomeScreen();
-  navigateToTab('home');
+  const launchTab = new URLSearchParams(window.location.search).get('tab');
+  if (launchTab === 'sources') {
+    navigateToTab('search', { navLevel: 'sources', bookFilter: 'all' });
+  } else if (launchTab === 'calc' || launchTab === 'bookmarks') {
+    navigateToTab(launchTab);
+  } else {
+    navigateToTab('home');
+  }
   homeView?.classList.add('home-animate');
   try {
     const res = await fetch('./data/catalog.json');
     // Share the first response with the installing worker instead of downloading twice.
     if (res.ok && 'serviceWorker' in navigator && !navigator.serviceWorker.controller && 'caches' in window) {
       const copy = res.clone();
-      catalogCacheReady = caches.open('gem-ref-v114')
+      catalogCacheReady = caches.open('gem-ref-v131')
         .then(cache => cache.put('./data/catalog.json', copy))
         .catch(() => {}); // The worker will retry if storage was unavailable.
     }
@@ -461,11 +469,25 @@ function getBackState() {
   return { label: '← В источники', target: 'sources' };
 }
 
+function isTextbookItem(item) {
+  return item.type === 'visual' || item.type === 'fb2' ||
+    item.targetSection === 'books' || item.source?.book_id === 'custom-books';
+}
+
+function textbookId(item) {
+  return item.isCustom ? (item.customId || item.id) : (item.source?.book_id || 'other');
+}
+
+function textbookChapterCount(item) {
+  return item.pdf?.chapters?.length || 1;
+}
+
 function renderSectionTiles() {
   setHeaderBack(null);
   navTitle.textContent = 'Источники';
-  const visualItems = catalogData.filter(a => a.type === 'visual' || a.type === 'fb2' || a.targetSection === 'books');
-  const bookIds = new Set(visualItems.map(a => a.source?.book_id).filter(Boolean));
+  const visualItems = catalogData.filter(isTextbookItem);
+  const bookIds = new Set(visualItems.map(textbookId));
+  const chapterCount = visualItems.reduce((count, item) => count + textbookChapterCount(item), 0);
   const emergencyItems = catalogData.filter(a => a.source?.book_id === 'emergency' || a.targetSection === 'emergency');
   const crRfItems = catalogData.filter(a => a.source?.book_id === 'cr-rf' || a.targetSection === 'cr-rf');
   const customItems = catalogData.filter(a => a.isCustom);
@@ -478,7 +500,7 @@ function renderSectionTiles() {
       nav: 'books',
       kind: 'Раздел',
       title: 'Учебники',
-      countText: `${bookIds.size} ${pluralForm(bookIds.size, ['учебник', 'учебника', 'учебников'])} · ${visualItems.length} ${pluralForm(visualItems.length, ['глава', 'главы', 'глав'])}`,
+      countText: `${bookIds.size} ${pluralForm(bookIds.size, ['учебник', 'учебника', 'учебников'])} · ${chapterCount} ${pluralForm(chapterCount, ['глава', 'главы', 'глав'])}`,
       icon: SOURCE_ICON_STACK,
     });
   }
@@ -547,11 +569,123 @@ function renderSectionTiles() {
   });
 }
 
+function openCustomBookChapters(bookTitle, items, onBack, backLabel) {
+  const chapters = items.flatMap((item) => {
+    if (item.pdf?.chapters?.length) {
+      return item.pdf.chapters.map((chapter, index) => ({
+        item,
+        title: chapter.title || `Глава ${index + 1}`,
+        start: Number(chapter.start) || 1,
+        end: Number(chapter.end) || Number(chapter.start) || 1,
+        targetPage: Number(chapter.start) || 1,
+      }));
+    }
+    return [{
+      item,
+      title: item.title,
+      start: item.pdf?.start || 1,
+      end: item.pdf?.end || item.pages,
+      targetPage: null,
+    }];
+  });
+  navTitle.textContent = bookTitle;
+  itemCount.textContent = `${chapters.length} ${pluralForm(chapters.length, ['глава', 'главы', 'глав'])}`;
+  setHeaderBack(onBack, backLabel);
+
+  articlesList.innerHTML = chapters.map((chapter, index) => `
+    <button type="button" class="source-tile" data-custom-chapter-index="${index}" style="animation-delay: ${Math.min(index * 20, 200)}ms">
+      <span class="source-tile-icon" style="color: var(--accent); background: rgba(0, 113, 227, 0.08); font-size: 0.72rem; font-weight: 800;">${index + 1}</span>
+      <span class="source-tile-body">
+        <span class="source-tile-title">${escapeHtml(chapter.title)}</span>
+        <span class="source-tile-count">стр. ${chapter.start}–${chapter.end}</span>
+      </span>
+      <span class="source-tile-arrow" aria-hidden="true">→</span>
+    </button>
+  `).join('');
+
+  articlesList.querySelectorAll('[data-custom-chapter-index]').forEach(tile => {
+    tile.addEventListener('click', () => {
+      const chapter = chapters[Number(tile.dataset.customChapterIndex)];
+      if (chapter) reader?.open(chapter.item, chapter.targetPage);
+    });
+  });
+}
+
 // Интерфейс «Мои материалы» в едином стиле учебников
+let importInProgress = false;
+let recognizingPdfId = null;
+
+function showUploadProgress(title) {
+  const indicators = Array.from(document.querySelectorAll('#homeView .home-top-actions, #appHeader .header-right'), (host) => {
+    const indicator = document.createElement('div');
+    indicator.className = 'upload-indicator';
+    indicator.innerHTML = `
+      <progress max="100" value="0"></progress>
+      <span aria-hidden="true">0%</span>
+    `;
+    host.prepend(indicator);
+    return indicator;
+  });
+
+  return {
+    update({ percent, stage }) {
+      for (const indicator of indicators) {
+        indicator.title = `${title}: ${stage}`;
+        const progress = indicator.querySelector('progress');
+        progress.value = percent;
+        progress.setAttribute('aria-label', `${title}: ${stage}`);
+        indicator.querySelector('span').textContent = `${percent}%`;
+      }
+    },
+    close() {
+      for (const indicator of indicators) indicator.remove();
+    },
+  };
+}
+
+async function recognizeMaterial(id, title, button) {
+  if (importInProgress || recognizingPdfId) {
+    showToast('Дождитесь окончания текущей обработки');
+    return;
+  }
+  recognizingPdfId = id;
+  button.disabled = true;
+  button.textContent = 'Распознавание…';
+  const indicator = showUploadProgress(title);
+  try {
+    const record = await recognizeSavedPdf(id, (progress) => indicator.update(progress));
+    if (!record) return;
+    const items = customMaterialToCatalogItems(record);
+    catalogData = catalogData.flatMap((item) => item.id === id ? items : item);
+    searchEngine.loadData(catalogData);
+    renderBookFilters();
+    if (currentTab === 'search' && navLevel === 'my-materials') renderMyMaterialsTiles();
+    showToast('PDF добавлен в полнотекстовый поиск');
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    indicator.close();
+    recognizingPdfId = null;
+    for (const action of articlesList.querySelectorAll('[data-recognize-custom]')) {
+      if (action.dataset.recognizeCustom !== id) continue;
+      action.disabled = false;
+      action.textContent = 'Распознать и добавить в поиск';
+    }
+  }
+}
+
 async function renderMyMaterialsTiles() {
   navTitle.textContent = 'Мои материалы';
   const customItems = catalogData.filter(a => a.isCustom);
-  itemCount.textContent = `${customItems.length} ${pluralForm(customItems.length, ['материал', 'материала', 'материалов'])}`;
+
+  const groupedMap = new Map();
+  customItems.forEach(item => {
+    const cid = item.customId || item.id;
+    if (!groupedMap.has(cid)) groupedMap.set(cid, []);
+    groupedMap.get(cid).push(item);
+  });
+  const groups = Array.from(groupedMap.entries()).map(([customId, items]) => ({ customId, items }));
+  itemCount.textContent = `${groups.length} ${pluralForm(groups.length, ['материал', 'материала', 'материалов'])}`;
 
   const toolbarHtml = `
     <div class="book-chapter-toolbar">
@@ -564,7 +698,7 @@ async function renderMyMaterialsTiles() {
 
   setHeaderBack(() => setNavLevel('sources'), '← В источники');
 
-  if (!customItems.length) {
+  if (!groups.length) {
     articlesList.innerHTML = toolbarHtml + `
       <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; color: var(--text-muted);">
         <p style="font-size: 0.95rem; font-weight: 500;">В «Моих материалах» пока нет файлов</p>
@@ -582,7 +716,10 @@ async function renderMyMaterialsTiles() {
     return;
   }
 
-  articlesList.innerHTML = toolbarHtml + customItems.map((item, index) => {
+  articlesList.innerHTML = toolbarHtml + groups.map((g, index) => {
+    const item = g.items[0];
+    const chaptersCount = g.items.length;
+    const displayTitle = chaptersCount > 1 ? (item.source?.book_title || item.title) : item.title;
     const fmtBadge = getFormatBadgeLabel(item.format || 'pdf');
     const rawThumb = item.customThumbnail || item.thumbnail;
     const safeThumb = (typeof rawThumb === 'string' && rawThumb.startsWith('data:image/')) ? rawThumb : '';
@@ -590,19 +727,28 @@ async function renderMyMaterialsTiles() {
       ? `<span class="source-tile-cover"><img src="${escapeHtml(safeThumb)}" alt="Обложка" loading="lazy"></span>`
       : `<span class="source-tile-icon" style="color: var(--accent); background: rgba(0, 113, 227, 0.08); font-size: 0.72rem; font-weight: 800;">${fmtBadge}</span>`;
 
-    const pages = Number(item.pages) || Number(item.pdf?.pages) || Number(item.source?.pages) || 1;
+    const pages = chaptersCount > 1
+      ? (Number(item.source?.pages) || Number(item.pages) || 1)
+      : (Number(item.pages) || Number(item.pdf?.pages) || Number(item.source?.pages) || 1);
     const pagesText = `${pages} ${pluralForm(pages, ['страница', 'страницы', 'страниц'])}`;
+    const chaptersPart = chaptersCount > 1 ? `${chaptersCount} ${pluralForm(chaptersCount, ['глава', 'главы', 'глав'])} · ` : '';
     const sizeText = formatFileSize(item.fileSize || item.size || 0);
 
     return `
-      <div class="source-tile source-tile--book" data-custom-id="${item.id}" role="button" tabindex="0" style="animation-delay: ${Math.min(index * 40, 200)}ms">
+      <div class="source-tile source-tile--book" data-custom-group="${g.customId}" role="button" tabindex="0" style="animation-delay: ${Math.min(index * 40, 200)}ms">
         ${cover}
         <span class="source-tile-body">
           <span class="source-tile-kind">${fmtBadge} · ${escapeHtml(item.category || 'Документ')}</span>
-          <span class="source-tile-title source-tile-title--book">${escapeHtml(item.title)}</span>
-          <span class="source-tile-count">${pagesText} · ${sizeText}</span>
+          <span class="source-tile-title source-tile-title--book">${escapeHtml(displayTitle)}</span>
+          <span class="source-tile-count">${chaptersPart}${pagesText} · ${sizeText}</span>
           <span class="source-tile-actions-row">
-            <button type="button" class="book-delete-btn" data-delete-custom="${item.id}" title="Удалить из справочника">
+            ${item.needsPdfIndex ? `
+              <button type="button" class="book-download-btn" data-recognize-custom="${g.customId}"
+                ${recognizingPdfId === g.customId ? 'disabled' : ''}>
+                ${recognizingPdfId === g.customId ? 'Распознавание…' : 'Распознать и добавить в поиск'}
+              </button>
+            ` : ''}
+            <button type="button" class="book-delete-btn" data-delete-custom="${g.customId}" title="Удалить из справочника">
               <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
               <span>Удалить</span>
             </button>
@@ -619,13 +765,25 @@ async function renderMyMaterialsTiles() {
     document.getElementById('customUploadSheet')?.classList.add('open');
   });
 
-  articlesList.querySelectorAll('.source-tile[data-custom-id]').forEach(tile => {
+  articlesList.querySelectorAll('.source-tile[data-custom-group]').forEach(tile => {
     tile.addEventListener('click', () => {
-      const id = tile.getAttribute('data-custom-id');
-      const item = catalogData.find(a => a.id === id);
-      if (item && reader) {
-        reader.open(item);
+      const cid = tile.getAttribute('data-custom-group');
+      const g = groups.find(x => x.customId === cid);
+      if (!g) return;
+      if (g.items.length > 1) {
+        const title = g.items[0].source?.book_title || g.items[0].title;
+        openCustomBookChapters(title, g.items, renderMyMaterialsTiles, '← В Мои материалы');
+      } else if (g.items[0] && reader) {
+        reader.open(g.items[0]);
       }
+    });
+  });
+
+  articlesList.querySelectorAll('[data-recognize-custom]').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const group = groups.find(({ customId }) => customId === button.dataset.recognizeCustom);
+      if (group) recognizeMaterial(group.customId, group.items[0].title, button);
     });
   });
 
@@ -636,7 +794,7 @@ async function renderMyMaterialsTiles() {
       const ok = confirm('Удалить этот документ из локального хранилища?');
       if (!ok) return;
       await deleteCustomMaterial(id);
-      catalogData = catalogData.filter(a => a.id !== id);
+      catalogData = catalogData.filter(a => a.id !== id && a.customId !== id);
       searchEngine.loadData(catalogData);
       renderBookFilters();
       renderMyMaterialsTiles();
@@ -714,22 +872,27 @@ async function renderBookTiles() {
   navTitle.textContent = 'Учебники';
   offlineSummaryMap = await getAllOfflineSummaryMap();
   const groups = new Map();
-  catalogData.filter(a => a.type === 'visual' || a.type === 'fb2' || a.targetSection === 'books' || a.source?.book_id === 'custom-books').forEach(item => {
-    const id = item.isCustom ? item.id : (item.source?.book_id || 'other');
+  catalogData.filter(isTextbookItem).forEach(item => {
+    const id = textbookId(item);
     if (!groups.has(id)) {
       groups.set(id, {
         id,
         isCustom: item.isCustom,
-        item: item.isCustom ? item : null,
-        title: item.isCustom ? item.title : (item.source?.book_tile_title || item.source?.book || item.source?.book_short || id),
+        items: [],
+        title: item.isCustom ? (item.pdf?.isSlice ? (item.source?.book_title || item.title) : item.title) : (item.source?.book_tile_title || item.source?.book || item.source?.book_short || id),
         cover: item.customThumbnail || item.source?.book_cover || null,
         chapters: 0,
         pages: 0,
       });
     }
     const book = groups.get(id);
-    book.chapters += 1;
-    book.pages += item.pages || (Array.isArray(item.search_pages) ? item.search_pages.length : (item.pdf?.pages || 0));
+    if (book.isCustom) book.items.push(item);
+    book.chapters += textbookChapterCount(item);
+    if (item.isCustom && item.pdf?.isSlice && Number(item.source?.pages) > 0) {
+      book.pages = Number(item.source.pages);
+    } else {
+      book.pages += Number(item.pages || item.pdf?.pages || item.search_pages?.length) || 0;
+    }
   });
 
   const books = [...groups.values()];
@@ -741,7 +904,7 @@ async function renderBookTiles() {
       : `<span class="source-tile-icon">${SOURCE_ICON_BOOK}</span>`;
 
     return `
-    <div class="source-tile source-tile--book" data-book-id="${book.id}" ${book.isCustom ? 'data-custom-book="true"' : ''} role="button" tabindex="0" style="animation-delay: ${Math.min(index * 40, 200)}ms">
+    <div class="source-tile source-tile--book" data-book-id="${book.id}" role="button" tabindex="0" style="animation-delay: ${Math.min(index * 40, 200)}ms">
       ${cover}
       <span class="source-tile-body">
         <span class="source-tile-kind">${book.isCustom ? 'Пользовательский материал' : 'Учебник'}</span>
@@ -759,13 +922,14 @@ async function renderBookTiles() {
   articlesList.querySelectorAll('.source-tile').forEach(tile => {
     tile.addEventListener('click', () => {
       const bookId = tile.getAttribute('data-book-id');
-      const isCustom = tile.getAttribute('data-custom-book') === 'true';
-      if (isCustom) {
-        const item = catalogData.find(a => a.id === bookId);
-        if (item && reader) {
-          reader.open(item);
-          return;
+      const book = groups.get(bookId);
+      if (book?.isCustom) {
+        if (book.chapters > 1 || book.items[0]?.pdf?.chapters?.length) {
+          openCustomBookChapters(book.title, book.items, renderBookTiles, '← В учебники');
+        } else if (book.items[0]) {
+          reader?.open(book.items[0]);
         }
+        return;
       }
       setActiveBookFilter(bookId);
     });
@@ -836,16 +1000,16 @@ async function handleDownloadCrPdf(codeVersion, title, year) {
     rec.codeVersion = codeVersion;
     await saveCustomMaterial(rec);
 
-    const catItem = customMaterialToCatalogItem(rec);
-    catItem.codeVersion = codeVersion;
-    catalogData.unshift(catItem);
+    const catItems = customMaterialToCatalogItems(rec);
+    catItems.forEach((it) => { it.codeVersion = codeVersion; });
+    catalogData.unshift(...catItems);
     searchEngine.loadData(catalogData);
     renderBookFilters();
 
     showToast(`✓ Рекомендация «${title}» сохранена в ридер!`);
 
-    if (reader) {
-      reader.open(catItem);
+    if (reader && catItems[0]) {
+      reader.open(catItems[0]);
     }
   } catch (err) {
     console.error('Ошибка скачивания КР:', err);
@@ -1293,9 +1457,9 @@ const CALC_ICON_LAB = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const CALC_ICON_RISK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3zM9 12l2 2 4-4"/></svg>`;
 
 const CALC_GROUPS = [
-  { id: 'body', kind: 'Антропометрия и дозирование', title: 'Дозирование и антропометрия', names: 'BSA, ИМТ', icon: CALC_ICON_BODY },
-  { id: 'labs', kind: 'Лаборатория и функция почек', title: 'Показатели крови и почки', names: 'АЧН, Cockcroft-Gault', icon: CALC_ICON_LAB },
-  { id: 'risk', kind: 'Диагностические шкалы', title: 'Шкалы риска тромбоза', names: '4T, Хорана, Женева, IMPEDE VTE', icon: CALC_ICON_RISK },
+  { id: 'body', kind: 'Рост, вес и площадь тела', title: 'Антропометрия', names: 'BSA, ИМТ', icon: CALC_ICON_BODY },
+  { id: 'gfr', kind: 'Функция почек', title: 'СКФ', names: 'CKD-EPI, MDRD, клиренс Cockcroft-Gault', icon: CALC_ICON_LAB },
+  { id: 'risk', kind: 'Функциональный статус и оценка риска', title: 'Шкалы', names: 'Карновский, ECOG, 4T, Хорана, Женева, IMPEDE VTE', icon: CALC_ICON_RISK },
 ];
 
 let activeCalcGroup = 'all';
@@ -1307,6 +1471,66 @@ const calcSearchContainer = document.getElementById('calcSearchContainer');
 const calcSearchInput = document.getElementById('calcSearchInput');
 const clearCalcSearchBtn = document.getElementById('clearCalcSearchBtn');
 const calcCards = () => [...document.querySelectorAll('#calcView .panel-card[data-calc-group]')];
+
+function estimateAdultGfr(formula, creatinineMgDl, age, sex) {
+  if (!Number.isInteger(age) || age < 18 || !Number.isFinite(creatinineMgDl) ||
+      creatinineMgDl <= 0 || !['male', 'female'].includes(sex)) return null;
+  const female = sex === 'female';
+  if (formula === 'mdrd') {
+    return 175 * creatinineMgDl ** -1.154 * age ** -0.203 * (female ? 0.742 : 1);
+  }
+  const ratio = creatinineMgDl / (female ? 0.7 : 0.9);
+  return 142 * Math.min(ratio, 1) ** (female ? -0.241 : -0.302) *
+    Math.max(ratio, 1) ** -1.2 * 0.9938 ** age * (female ? 1.012 : 1);
+}
+
+const GFR_CATEGORIES = [
+  { min: 90, tone: 'green', label: 'G1 · Нормальная или высокая СКФ' },
+  { min: 60, tone: 'amber', label: 'G2 · Незначительное снижение' },
+  { min: 45, tone: 'amber', label: 'G3a · Лёгкое или умеренное снижение' },
+  { min: 30, tone: 'orange', label: 'G3b · Умеренное или выраженное снижение' },
+  { min: 15, tone: 'red', label: 'G4 · Выраженное снижение' },
+  { min: 0, tone: 'red', label: 'G5 · Очень низкая СКФ' },
+];
+
+function getGfrCategory(estimate) {
+  return Number.isFinite(estimate)
+    ? GFR_CATEGORIES.find(({ min }) => estimate >= min)
+    : undefined;
+}
+
+for (const card of document.querySelectorAll('[data-gfr-formula]')) {
+  const sex = card.querySelector('[data-gfr-sex]');
+  const age = card.querySelector('[data-gfr-age]');
+  const creatinine = card.querySelector('[data-gfr-creatinine]');
+  const unit = card.querySelector('[data-gfr-unit]');
+  const result = card.querySelector('[data-gfr-result]');
+  const category = card.querySelector('[data-gfr-category]');
+  const resultPanel = category.closest('.metric-display-row');
+  card.addEventListener('input', () => {
+    const creatinineMgDl = creatinine.valueAsNumber / (unit.value === 'umol' ? 88.4 : 1);
+    const estimate = estimateAdultGfr(card.dataset.gfrFormula, creatinineMgDl, age.valueAsNumber, sex.value);
+    result.textContent = Number.isFinite(estimate) ? estimate.toLocaleString('ru', {
+      minimumFractionDigits: 1, maximumFractionDigits: 1,
+    }) : '—';
+    const stratum = getGfrCategory(estimate);
+    category.hidden = !stratum;
+    category.textContent = stratum ? `KDIGO: ${stratum.label}` : '';
+    if (stratum) resultPanel.dataset.gfrTone = stratum.tone;
+    else delete resultPanel.dataset.gfrTone;
+  });
+}
+
+for (const card of document.querySelectorAll('[data-performance-scale]')) {
+  const grade = card.querySelector('[data-performance-grade]');
+  const result = card.querySelector('[data-performance-result]');
+  const description = card.querySelector('[data-performance-description]');
+  grade.addEventListener('change', () => {
+    result.textContent = grade.value || '—';
+    description.hidden = !grade.value;
+    description.textContent = grade.value ? grade.selectedOptions[0].textContent.split(' · ')[1] : '';
+  });
+}
 
 function calcMeta(card, index) {
   const groupId = card.getAttribute('data-calc-group');
@@ -1454,7 +1678,7 @@ function renderCalcGroups() {
     const parentTitle = meta.group?.title || 'Калькуляторы';
     bindCalcBack(() => {
       activeCalcId = null;
-      if (meta.groupId) activeCalcGroup = meta.groupId;
+      activeCalcGroup = meta.group ? meta.groupId : 'all';
     }, `← В ${parentTitle}`);
   } else if (activeCalcGroup === 'all') {
     setHeaderBack(null);
@@ -1506,6 +1730,30 @@ function renderCalcGroups() {
     calcGridEl.classList.toggle('calc-single', activeCalcId !== null);
   }
   cards.forEach(card => {
+    if (!card.dataset.calcColsWrapped) {
+      card.dataset.calcColsWrapped = '1';
+      const children = Array.from(card.children);
+      const leftNodes = [];
+      const rightNodes = [];
+      children.forEach(ch => {
+        if (ch.classList.contains('panel-header')) return;
+        if (ch.classList.contains('metric-display-row') || ch.classList.contains('calc-source-btn')) {
+          rightNodes.push(ch);
+        } else {
+          leftNodes.push(ch);
+        }
+      });
+      if (leftNodes.length && rightNodes.length) {
+        const leftCol = document.createElement('div');
+        leftCol.className = 'calc-left-col';
+        leftNodes.forEach(n => leftCol.appendChild(n));
+        const rightCol = document.createElement('div');
+        rightCol.className = 'calc-right-col';
+        rightNodes.forEach(n => rightCol.appendChild(n));
+        card.appendChild(leftCol);
+        card.appendChild(rightCol);
+      }
+    }
     card.style.display = card.dataset.calcId === activeCalcId ? '' : 'none';
   });
 }
@@ -2458,73 +2706,49 @@ function initCustomMaterialsModule() {
     if (statusEl) statusEl.textContent = '';
   });
 
-  function showBgProgress(bookTitle) {
-    let el = document.getElementById('bgPdfProgressToast');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'bgPdfProgressToast';
-      el.className = 'bg-upload-toast';
-      el.innerHTML = `
-        <div class="bg-upload-toast-head">
-          <span class="bg-upload-toast-title"></span>
-          <span class="bg-upload-toast-pct">0%</span>
-        </div>
-        <div class="bg-upload-toast-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div class="bg-upload-toast-fill"></div>
-        </div>
-        <div class="bg-upload-toast-meta" aria-live="polite">Подготовка…</div>
-      `;
-      document.body.appendChild(el);
-    }
-    el.querySelector('.bg-upload-toast-title').textContent = bookTitle;
-    el.classList.add('visible');
-    let lastPct = 0;
-    return {
-      update(p) {
-        const pct = p?.percent != null ? Math.max(0, Math.min(100, Number(p.percent) || 0)) : lastPct;
-        lastPct = pct;
-        el.querySelector('.bg-upload-toast-pct').textContent = `${pct}%`;
-        el.querySelector('.bg-upload-toast-bar').setAttribute('aria-valuenow', String(pct));
-        el.querySelector('.bg-upload-toast-fill').style.width = `${pct}%`;
-        const parts = [p?.stage || 'Обработка…'];
-        if (p?.queuePosition > 0) parts.push(`очередь: ${p.queuePosition}`);
-        if (p?.totalPages > 0 && p?.currentPage > 0) parts.push(`стр. ${p.currentPage}/${p.totalPages}`);
-        if (p?.etaSec != null && p.etaSec > 0) parts.push(`~${p.etaSec} сек`);
-        el.querySelector('.bg-upload-toast-meta').textContent = parts.join(' · ');
-      },
-      close(delayMs = 250) {
-        el.classList.remove('visible');
-        setTimeout(() => { if (!el.classList.contains('visible')) el.remove(); }, delayMs);
-      },
-    };
-  }
-
   uploadForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!pendingUploadFile) return;
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Обработка и сохранение…';
+    if (importInProgress || recognizingPdfId) {
+      showToast('Дождитесь окончания текущей обработки');
+      return;
     }
-    if (statusEl) statusEl.textContent = 'Сохранение документа в защищенное хранилище…';
+    importInProgress = true;
 
-    const progressTitle = (pendingFileInfo?.title || pendingUploadFile.name.replace(/\.[^/.]+$/, '').replace(/_/g, ' ')).trim();
-    const bgWidget = showBgProgress(progressTitle);
-    bgWidget.update({ percent: 5, stage: 'Подготовка загрузки…' });
-    let uploadSucceeded = false;
+    const fileToImport = pendingUploadFile;
+    const titleVal = (titleInput?.value || pendingFileInfo?.title || fileToImport.name.replace(/\.[^/.]+$/, '').replace(/_/g, ' ')).trim();
+    const categoryVal = categorySelect?.value;
+    const sectionVal = sectionSelect?.value || 'my-materials';
+    const infoVal = pendingFileInfo;
 
+    pendingUploadFile = null;
+    pendingFileInfo = null;
+    if (fileInput) fileInput.value = '';
+    if (uploadForm) uploadForm.style.display = 'none';
+    if (dropZone) dropZone.style.display = 'flex';
+    if (statusEl) statusEl.textContent = '';
+
+    uploadSheet?.classList.remove('open');
+    if (submitBtn) submitBtn.disabled = true;
+
+    const indicator = showUploadProgress(titleVal);
+    indicator.update({ percent: 0, stage: 'Подготовка файла…' });
+    let savedWithoutServerIndex = false;
     try {
       const rec = await importCustomDocument({
-        file: pendingUploadFile,
-        title: titleInput?.value,
-        category: categorySelect?.value,
-        section: sectionSelect?.value || 'my-materials',
-        cachedInfo: pendingFileInfo,
-        onProgress: (p) => bgWidget.update(p),
+        file: fileToImport,
+        title: titleVal,
+        category: categoryVal,
+        section: sectionVal,
+        cachedInfo: infoVal,
+        onProgress: (progress) => {
+          if (progress.phase === 'fallback') savedWithoutServerIndex = true;
+          indicator.update(progress);
+        },
       });
 
-      const catalogItem = customMaterialToCatalogItem(rec);
-      catalogData.unshift(catalogItem);
+      const catalogItems = customMaterialToCatalogItems(rec);
+      catalogData.unshift(...catalogItems);
       searchEngine.loadData(catalogData);
       renderBookFilters();
       if (currentTab === 'search') {
@@ -2540,26 +2764,15 @@ function initCustomMaterialsModule() {
       }
       await renderCustomMaterialsList();
 
-      bgWidget.update({ percent: 100, stage: 'Готово' });
-      uploadSucceeded = true;
-      showToast(`✓ Документ «${rec.title}» добавлен!`);
-
-      // Reset
-      pendingUploadFile = null;
-      pendingFileInfo = null;
-      if (fileInput) fileInput.value = '';
-      if (uploadForm) uploadForm.style.display = 'none';
-      if (dropZone) dropZone.style.display = 'flex';
-      if (statusEl) statusEl.textContent = '';
+      showToast(savedWithoutServerIndex
+        ? `Документ «${rec.title}» сохранён без серверного распознавания`
+        : `✓ Документ «${rec.title}» готов!`);
     } catch (err) {
-      bgWidget.update({ stage: 'Ошибка загрузки' });
-      if (statusEl) statusEl.textContent = 'Ошибка: ' + err.message;
+      showToast(`⚠ Ошибка: ${err?.message || 'не удалось загрузить'}`);
     } finally {
-      bgWidget.close(uploadSucceeded ? 1200 : 2500);
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Добавить в справочник';
-      }
+      indicator.close();
+      importInProgress = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 }

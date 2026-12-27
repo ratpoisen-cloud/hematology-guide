@@ -12,7 +12,7 @@ import {
   getReaderSettings,
   saveReaderSettings,
   getCustomMaterial,
-  saveCustomMaterial,
+  updateCustomMaterial,
 } from './storage.js';
 import { readXmlTextWithEncoding } from './custom-materials.js';
 
@@ -226,6 +226,9 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
   const MAX_PDF_CACHE = 5;
 
   // Zoom & swipe state
+  let zoomRenderTimer;
+  let zoomRenderRunning = false;
+  let zoomRenderPending = false;
   let zoomScale = 1;
   let zoomX = 0;
   let zoomY = 0;
@@ -267,6 +270,8 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
   }
 
   function resetZoom() {
+    clearTimeout(zoomRenderTimer);
+    zoomRenderPending = false;
     zoomScale = 1;
     zoomX = 0;
     zoomY = 0;
@@ -317,6 +322,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     zoomY = cy - uy * scale;
     clampPan();
     applyZoom();
+    schedulePdfZoomRender();
   }
 
   function currentPageNum() {
@@ -393,45 +399,85 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     });
   }
 
+  async function rasterizePdfPage(doc, localPageNum, targetWidth) {
+    const page = await doc.getPage(localPageNum);
+    const base = page.getViewport({ scale: 1 });
+    // Keep each canvas below the mobile pixel and dimension limits.
+    const scale = Math.min(
+      targetWidth / base.width,
+      4096 / Math.max(base.width, base.height),
+      Math.sqrt(10_000_000 / (base.width * base.height)),
+    );
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    try {
+      await page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport }).promise;
+      return { dataUrl: canvas.toDataURL('image/png'), width: canvas.width };
+    } finally {
+      canvas.width = canvas.height = 1;
+    }
+  }
+
   async function renderPdfPageToDataUrl(localPageNum) {
     if (pdfRenderCache.has(localPageNum)) {
       const cached = pdfRenderCache.get(localPageNum);
-      // Refresh LRU order
       pdfRenderCache.delete(localPageNum);
       pdfRenderCache.set(localPageNum, cached);
       return cached;
     }
-    if (!pdfDoc) return null;
-    const page = await pdfDoc.getPage(localPageNum);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.2);
-    const baseViewport = page.getViewport({ scale: 1 });
-    const targetWidth = Math.min(window.innerWidth * dpr, 1400);
-    const scale = Math.max(1.2, targetWidth / baseViewport.width);
-    const viewport = page.getViewport({ scale });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
-    const ctx = canvas.getContext('2d', { alpha: false });
-    await page.render({ canvasContext: ctx, viewport }).promise;
-
-    const dataUrl = canvas.toDataURL('image/webp', 0.88);
-    // Освобождаем память canvas сразу (критично для iPhone Safari)
-    canvas.width = 1;
-    canvas.height = 1;
-
-    const entry = { dataUrl, width: viewport.width, height: viewport.height };
+    const doc = pdfDoc;
+    if (!doc) return null;
+    const targetWidth = Math.min(window.innerWidth * (window.devicePixelRatio || 1), 1600);
+    const entry = await rasterizePdfPage(doc, localPageNum, targetWidth);
+    if (pdfDoc !== doc) return null;
     pdfRenderCache.set(localPageNum, entry);
     if (pdfRenderCache.size > MAX_PDF_CACHE) {
-      const oldestKey = pdfRenderCache.keys().next().value;
-      pdfRenderCache.delete(oldestKey);
+      pdfRenderCache.delete(pdfRenderCache.keys().next().value);
     }
     return entry;
+  }
+
+  function schedulePdfZoomRender() {
+    if (format !== 'pdf' || !activeZoomTarget?.dataset.pdfPage) return;
+    clearTimeout(zoomRenderTimer);
+    zoomRenderTimer = setTimeout(refreshPdfZoom, 140);
+  }
+
+  async function refreshPdfZoom() {
+    if (zoomRenderRunning) {
+      zoomRenderPending = true;
+      return;
+    }
+    const img = activeZoomTarget;
+    const doc = pdfDoc;
+    const pageNumber = Number(img?.dataset.pdfPage);
+    if (!doc || !pageNumber || !img.isConnected || zoomScale <= 1.02) return;
+    const targetWidth = Math.ceil(img.clientWidth * zoomScale * (window.devicePixelRatio || 1));
+    if (targetWidth <= (Number(img.dataset.pdfRequestedWidth) || img.naturalWidth) * 1.08) return;
+    zoomRenderRunning = true;
+    try {
+      const rendered = await rasterizePdfPage(doc, pageNumber, targetWidth);
+      if (pdfDoc === doc && activeZoomTarget === img && img.isConnected && zoomScale > 1.02) {
+        img.dataset.pdfRequestedWidth = String(targetWidth);
+        if (rendered.width > img.naturalWidth) img.src = rendered.dataUrl;
+      }
+    } catch (_) {
+      // Keep the already rendered page if a zoom render fails.
+    } finally {
+      zoomRenderRunning = false;
+      if (zoomRenderPending) {
+        zoomRenderPending = false;
+        schedulePdfZoomRender();
+      }
+    }
   }
 
   function attachGestureHandlers(targetEl) {
     activeZoomTarget = targetEl;
     targetEl.addEventListener('pointerdown', (e) => {
+      if (zoomScale <= 1.02) activeZoomTarget = targetEl;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) {
         tapCandidate = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
@@ -536,6 +582,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
       if (window.innerWidth >= 960 && !e.ctrlKey && !e.metaKey && zoomScale <= 1.02) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey || zoomScale > 1.02) {
+        if (zoomScale <= 1.02) activeZoomTarget = targetEl;
         zoomTo(zoomScale * Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
         return;
       }
@@ -613,9 +660,11 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
             if (loaderEl) loaderEl.style.display = 'none';
             imgEl.style.display = 'block';
           };
+          imgEl.dataset.pdfPage = String(p.localPage);
           imgEl.src = renderedLeft.dataUrl;
           if (imgRightEl && renderedRight) {
             imgRightEl.onload = () => { imgRightEl.style.display = 'block'; };
+            imgRightEl.dataset.pdfPage = String(spreadRight.localPage);
             imgRightEl.src = renderedRight.dataUrl;
           }
           const prefetchIdx = spreadRight ? currentIndex + 2 : currentIndex + 1;
@@ -1236,6 +1285,22 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
           });
         });
       }
+    } else if (currentArticle.pdf?.chapters?.length) {
+      const chapters = currentArticle.pdf.chapters;
+      tocListEl.innerHTML = chapters.map((chapter, index) => `
+        <button type="button" class="reader-toc-item" data-pdf-chapter="${index}">
+          <span>${escapeHtml(chapter.title || `Глава ${index + 1}`)}</span>
+          <small>стр. ${Number(chapter.start) || 1}</small>
+        </button>
+      `).join('');
+      tocListEl.querySelectorAll('[data-pdf-chapter]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const chapter = chapters[Number(button.dataset.pdfChapter)];
+          tocSheet.classList.remove('open');
+          const pageIndex = pages.findIndex((page) => page.pageNum === Number(chapter.start));
+          if (pageIndex >= 0) goToIndex(pageIndex);
+        });
+      });
     } else if (bookId) {
       const chapters = catalog.filter((a) => a.source?.book_id === bookId);
       tocListEl.innerHTML = chapters.map((ch) => `
@@ -1253,6 +1318,18 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
       });
     }
     tocSheet.classList.add('open');
+  }
+
+  function buildPdfPageList(pdf, total) {
+    const start = Number(pdf.start) || 1;
+    // A custom chapter references the original PDF in IndexedDB.
+    // Bundled chapter files start at page 1 in their own PDF.
+    const fileStart = pdf.isCustom && pdf.isSlice ? start : 1;
+    return Array.from({ length: total }, (_, index) => ({
+      index,
+      localPage: fileStart + index,
+      pageNum: start + index,
+    }));
   }
 
   async function open(article, targetPage = null) {
@@ -1325,11 +1402,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
     } else if (format === 'pdf') {
       const pdf = article.pdf;
       const total = Number(pdf.pages) || 1;
-      pages = Array.from({ length: total }, (_, i) => ({
-        index: i,
-        localPage: i + 1,
-        pageNum: Number(pdf.start || 1) + i,
-      }));
+      pages = buildPdfPageList(pdf, total);
       if (targetPage) {
         const local = Math.max(1, Math.min(total, Number(targetPage) - Number(pdf.start || 1) + 1));
         currentIndex = local - 1;
@@ -1362,7 +1435,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
           return;
         }
         pdfDoc = loadedDoc;
-        if (pdfDoc && pdfDoc.numPages && pdfDoc.numPages !== pages.length) {
+        if (pdfDoc && pdfDoc.numPages && !pdf.isSlice && pdfDoc.numPages !== pages.length) {
           const actualTotal = pdfDoc.numPages;
           article.pages = actualTotal;
           if (article.pdf) {
@@ -1370,11 +1443,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
             article.pdf.end = actualTotal;
           }
           if (article.source) article.source.pages = actualTotal;
-          pages = Array.from({ length: actualTotal }, (_, i) => ({
-            index: i,
-            localPage: i + 1,
-            pageNum: Number(pdf.start || 1) + i,
-          }));
+          pages = buildPdfPageList(pdf, actualTotal);
           if (pdf.isCustom && pdf.customId) {
             const catalog = getCatalog ? getCatalog() : [];
             const itemInCat = catalog.find(x => x.id === article.id || x.customId === pdf.customId);
@@ -1386,12 +1455,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
               }
               if (itemInCat.source) itemInCat.source.pages = actualTotal;
             }
-            getCustomMaterial(pdf.customId).then(rec => {
-              if (rec && rec.pages !== actualTotal) {
-                rec.pages = actualTotal;
-                saveCustomMaterial(rec);
-              }
-            }).catch(() => {});
+            updateCustomMaterial(pdf.customId, { pages: actualTotal }).catch(() => {});
           }
         }
         if (settings.viewMode === 'swipe') await renderSwipeStage();
@@ -1405,6 +1469,7 @@ export function createReader({ parseMarkdown, getCatalog, isBookmarked, onToggle
   }
 
   function close() {
+    resetZoom();
     overlay.classList.remove('open', 'reader-chrome-hidden', 'reader-zoomed');
     document.body.classList.remove('reader-open');
     notesSheet?.classList.remove('open');
