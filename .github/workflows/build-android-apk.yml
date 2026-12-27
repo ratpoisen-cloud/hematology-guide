@@ -47,8 +47,8 @@ jobs:
 
       - name: Verify JS syntax
         run: |
-          node --input-type=module --check www/js/custom-materials.js
-          node --input-type=module --check www/js/storage.js
+          node --input-type=module --check < www/js/custom-materials.js
+          node --input-type=module --check < www/js/storage.js
           node --check www/android-assets.js
 
       - name: Install Capacitor dependencies
