@@ -61,6 +61,11 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Generate app launcher icons and splash screens
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 ../tools/generate_android_assets.py
+
       - name: Build debug APK
         working-directory: android-app/android
         run: ./gradlew assembleDebug --no-daemon
