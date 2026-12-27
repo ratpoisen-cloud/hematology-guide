@@ -62,6 +62,9 @@ def _write_remote_assets_script() -> None:
       return null;
     }}
     const normalized = trimmed.replace(/^\\.\\//, '').replace(/^\\//, '');
+    if (normalized.startsWith('api/')) {{
+      return REMOTE_BASE + '/' + normalized;
+    }}
     if (normalized.startsWith('pdfs/')) {{
       return REMOTE_BASE + '/' + normalized;
     }}
@@ -73,6 +76,17 @@ def _write_remote_assets_script() -> None:
       }}
     }}
     return null;
+  }}
+
+  const origXhrOpen = window.XMLHttpRequest && window.XMLHttpRequest.prototype.open;
+  if (origXhrOpen) {{
+    window.XMLHttpRequest.prototype.open = function (method, url, ...rest) {{
+      if (typeof url === 'string') {{
+        const remote = toRemoteUrl(url);
+        if (remote) return origXhrOpen.call(this, method, remote, ...rest);
+      }}
+      return origXhrOpen.call(this, method, url, ...rest);
+    }};
   }}
 
   const origFetch = window.fetch ? window.fetch.bind(window) : null;
