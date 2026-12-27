@@ -236,6 +236,19 @@ export async function saveCustomMaterial(material) {
   }
 }
 
+export async function updateCustomMaterial(id, changes) {
+  let updated = null;
+  await runTx('custom_materials', 'readwrite', (store) => {
+    const request = store.get(id);
+    request.onsuccess = () => {
+      if (!request.result) return;
+      updated = { ...request.result, ...changes };
+      store.put(updated);
+    };
+  });
+  return updated;
+}
+
 export async function getCustomMaterial(id) {
   try {
     return (await runTx('custom_materials', 'readonly', (s) => s.get(id))) || null;

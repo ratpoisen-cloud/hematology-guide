@@ -45,6 +45,12 @@ jobs:
           GEM_REMOTE_ASSETS_BASE: ${{ github.event.inputs.remote_assets_base || 'https://hematology-guide.containerapps.ru' }}
         run: python3 ../tools/build_android_web.py
 
+      - name: Verify JS syntax
+        run: |
+          node --input-type=module --check www/js/custom-materials.js
+          node --input-type=module --check www/js/storage.js
+          node --check www/android-assets.js
+
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
 
