@@ -1,11 +1,15 @@
 {
+  "id": "./",
   "name": "Справочник врача-гематолога",
   "short_name": "Гематология",
   "description": "Автономный клинический справочник, алгоритмы и протоколы для врача-гематолога и ординатора",
+  "lang": "ru",
+  "categories": ["medical", "education", "reference"],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "display_override": ["standalone", "window-controls-overlay"],
+  "orientation": "any",
   "background_color": "#0f1014",
   "theme_color": "#0f1014",
   "icons": [
@@ -20,6 +24,26 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Источники",
+      "short_name": "Источники",
+      "url": "./index.html?tab=sources",
+      "icons": [{ "src": "icons/flat-icon-192-dark.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Калькуляторы",
+      "short_name": "Калькуляторы",
+      "url": "./index.html?tab=calc",
+      "icons": [{ "src": "icons/flat-icon-192-dark.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Избранное",
+      "short_name": "Избранное",
+      "url": "./index.html?tab=bookmarks",
+      "icons": [{ "src": "icons/flat-icon-192-dark.png", "sizes": "192x192" }]
     }
   ]
 }

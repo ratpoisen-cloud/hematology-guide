@@ -1,0 +1,14 @@
+{
+  "appId": "ru.hematology.guide",
+  "appName": "Гематология",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#f5f5f7"
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
